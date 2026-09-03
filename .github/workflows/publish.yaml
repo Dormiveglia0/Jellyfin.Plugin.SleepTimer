@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "${TAG}" "${ARTIFACT}" \
               --title "Sleep Timer ${VERSION}" \
-              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release counts only active playback time, freezes while paused, uses minute-only centered presets, and simplifies custom-duration focus across themes and mobile layouts."
+              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release keeps the player settings sheet inside narrow viewports after inserting the sleep-timer row, using safe-area sizing and uniform short-screen row compaction without scrollbars across custom themes."
           fi
 
       - name: Update plugin repository manifest
@@ -117,7 +117,7 @@ jobs:
             --source-url "${SOURCE_URL}" \
             --checksum "${CHECKSUM}" \
             --timestamp "${TIMESTAMP}" \
-            --changelog "Counts only active playback time, freezes while paused, uses minute-only centered presets, and simplifies custom-duration focus across themes and mobile layouts."
+            --changelog "Keeps the player settings sheet inside narrow viewports after inserting the sleep-timer row, using safe-area sizing and uniform short-screen row compaction without scrollbars across custom Jellyfin themes."
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

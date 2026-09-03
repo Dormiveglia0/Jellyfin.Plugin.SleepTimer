@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.2.0';
+    const clientBuildVersion = '1.3.3.0';
 
     const copy = {
         zh: {
@@ -364,11 +364,112 @@
         return openedFromSettingsButton || looksLikePlayerSettings;
     }
 
+    function compactSettingsSheetRows(sheet) {
+        const scroller = sheet.querySelector('.actionSheetScroller');
+        if (!scroller) {
+            return;
+        }
+
+        sheet.classList.remove('sleepTimerPluginSettingsSheetCompact');
+        sheet.style.removeProperty('--sleep-timer-settings-row-height');
+        if (scroller.scrollHeight <= scroller.clientHeight + 0.5) {
+            return;
+        }
+
+        const rows = Array.from(scroller.querySelectorAll('.actionSheetMenuItem'));
+        if (!rows.length) {
+            return;
+        }
+
+        const rowsHeight = rows.reduce(function (total, row) {
+            return total + row.getBoundingClientRect().height;
+        }, 0);
+        const nonRowHeight = Math.max(0, scroller.scrollHeight - rowsHeight);
+        const availableRowsHeight = Math.max(
+            1,
+            scroller.clientHeight - nonRowHeight - 1);
+        const rowHeight = Math.floor(
+            availableRowsHeight / rows.length * 100) / 100;
+
+        sheet.style.setProperty(
+            '--sleep-timer-settings-row-height',
+            rowHeight + 'px');
+        sheet.classList.add('sleepTimerPluginSettingsSheetCompact');
+    }
+
+    function adjustSettingsSheetPosition(sheet, previousLayout) {
+        if (!actionSheetIsVisible(sheet)) {
+            return;
+        }
+
+        const viewport = window.visualViewport;
+        const viewportLeft = viewport ? viewport.offsetLeft : 0;
+        const viewportTop = viewport ? viewport.offsetTop : 0;
+        const viewportWidth = viewport ? viewport.width : window.innerWidth;
+        const viewportHeight = viewport ? viewport.height : window.innerHeight;
+        const edgeGap = 8;
+        const minLeft = viewportLeft + edgeGap;
+        const minTop = viewportTop + edgeGap;
+        const maxRight = viewportLeft + viewportWidth - edgeGap;
+        const maxBottom = viewportTop + viewportHeight - edgeGap;
+        const rect = sheet.getBoundingClientRect();
+        const targetRight = Math.min(previousLayout?.right ?? maxRight, maxRight);
+        const targetBottom = Math.min(previousLayout?.bottom ?? maxBottom, maxBottom);
+
+        const inlineLeft = sheet.style.left;
+        const left = Number.parseFloat(inlineLeft);
+        if (Number.isFinite(left) &&
+            (!previousLayout || inlineLeft === previousLayout.inlineLeft)) {
+            let delta = Math.min(0, targetRight - rect.right);
+            if (rect.left + delta < minLeft) {
+                delta += minLeft - (rect.left + delta);
+            }
+            if (Math.abs(delta) > 0.5) {
+                sheet.style.left = (left + delta) + 'px';
+            }
+        }
+
+        const inlineTop = sheet.style.top;
+        const top = Number.parseFloat(inlineTop);
+        if (Number.isFinite(top) &&
+            (!previousLayout || inlineTop === previousLayout.inlineTop)) {
+            let delta = Math.min(0, targetBottom - rect.bottom);
+            if (rect.top + delta < minTop) {
+                delta += minTop - (rect.top + delta);
+            }
+            if (Math.abs(delta) > 0.5) {
+                sheet.style.top = (top + delta) + 'px';
+            }
+        }
+    }
+
+    function fitSettingsSheetAfterInsertion(sheet, previousLayout) {
+        // Jellyfin positions the action sheet before the observer adds our row.
+        // Preserve its intended bottom/right edges after the sheet grows.
+        compactSettingsSheetRows(sheet);
+        adjustSettingsSheetPosition(sheet, previousLayout);
+        window.requestAnimationFrame(function () {
+            // A custom theme or an orientation change can still alter geometry
+            // after insertion; keep the final painted sheet inside the viewport.
+            compactSettingsSheetRows(sheet);
+            adjustSettingsSheetPosition(sheet, null);
+        });
+    }
+
     function createMenuEntry(sheet) {
         const scroller = sheet.querySelector('.actionSheetScroller');
         if (!scroller || sheet.querySelector('.sleepTimerPluginMenuItem')) {
             return false;
         }
+
+        const rectBeforeInsertion = sheet.getBoundingClientRect();
+        const previousLayout = {
+            right: rectBeforeInsertion.right,
+            bottom: rectBeforeInsertion.bottom,
+            inlineLeft: sheet.style.left,
+            inlineTop: sheet.style.top
+        };
+        sheet.classList.add('sleepTimerPluginSettingsSheet');
 
         const button = document.createElement('button');
         button.setAttribute('type', 'button');
@@ -409,6 +510,8 @@
         } else {
             scroller.appendChild(button);
         }
+
+        fitSettingsSheetAfterInsertion(sheet, previousLayout);
 
         return true;
     }

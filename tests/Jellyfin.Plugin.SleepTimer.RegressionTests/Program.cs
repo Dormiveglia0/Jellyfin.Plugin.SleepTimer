@@ -53,7 +53,7 @@ var embeddedStyles = ReadResource(
     pluginAssembly,
     "Jellyfin.Plugin.SleepTimer.Web.client.css");
 AssertContains(
-    "clientBuildVersion = '1.3.2.0'",
+    "clientBuildVersion = '1.3.3.0'",
     embeddedClient,
     "The packaged browser client must carry the release version.");
 AssertContains(
@@ -65,6 +65,10 @@ AssertNotContains(
     embeddedClient,
     "The packaged client must not use wall-clock expiration.");
 AssertContains(
+    "compactSettingsSheetRows",
+    embeddedClient,
+    "The packaged client must compact a short player-settings sheet.");
+AssertContains(
     "justify-content: center !important;",
     embeddedStyles,
     "The packaged stylesheet must center preset labels.");
@@ -72,6 +76,14 @@ AssertContains(
     "#sleepTimerPluginMinutes:focus",
     embeddedStyles,
     "The packaged stylesheet must override theme focus artifacts.");
+AssertContains(
+    "sleepTimerPluginSettingsSheetCompact .actionSheetMenuItem",
+    embeddedStyles,
+    "The packaged stylesheet must apply one uniform short-screen row height.");
+AssertContains(
+    "overflow-y: hidden !important;",
+    embeddedStyles,
+    "The packaged player-settings sheet must not use a scrollbar.");
 
 Console.WriteLine("Playback countdown regression checks passed.");
 

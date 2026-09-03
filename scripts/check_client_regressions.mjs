@@ -20,6 +20,99 @@ assert.match(menuSource, /event\.stopPropagation\(\)/,
     'The injected row must not reach Jellyfin\'s delegated unknown-item handler.');
 assert.doesNotMatch(menuSource, /sleepTimerPluginMenuSecondary/,
     'The player-settings row must stay on one line.');
+assert.match(menuSource, /sleepTimerPluginSettingsSheet/,
+    'The player-settings sheet needs the narrow-viewport containment class.');
+assert.match(menuSource, /fitSettingsSheetAfterInsertion\(sheet, previousLayout\)/,
+    'The sheet position must be corrected after the timer row changes its size.');
+
+const sheetRule = css.match(
+    /\.dialog\.actionSheet\.sleepTimerPluginSettingsSheet\s*\{(?<body>[\s\S]*?)\}/)?.groups?.body;
+assert.ok(sheetRule, 'The player-settings sheet needs a scoped containment rule.');
+assert.match(sheetRule, /max-inline-size:\s*calc\(100dvw/,
+    'The settings sheet must not exceed the dynamic viewport width.');
+assert.match(sheetRule, /max-block-size:\s*calc\(100dvh/,
+    'The settings sheet must not exceed the dynamic viewport height.');
+assert.match(sheetRule, /overflow:\s*hidden\s*!important;/,
+    'Overflowing theme content must stay inside the settings sheet.');
+assert.match(css,
+    /\.sleepTimerPluginSettingsSheet \.actionSheetContent,[\s\S]*?width:\s*100%\s*!important;/,
+    'The settings content must continue to fill the contained sheet.');
+assert.match(css,
+    /\.sleepTimerPluginSettingsSheet \.actionSheetScroller\s*\{\s*overflow-x:\s*hidden\s*!important;\s*overflow-y:\s*hidden\s*!important;/,
+    'The compact player-settings menu must not fall back to a scrollbar.');
+assert.doesNotMatch(css,
+    /\.sleepTimerPluginSettingsSheet \.actionSheetScroller\s*\{\s*overflow-x:[^}]*overflow-y:\s*auto/,
+    'The player-settings menu must not use scrolling as its overflow fix.');
+assert.match(css,
+    /\.sleepTimerPluginSettingsSheet\.sleepTimerPluginSettingsSheetCompact \.actionSheetMenuItem\s*\{[\s\S]*?--sleep-timer-settings-row-height/,
+    'Short screens need one uniform computed row height for every native option.');
+
+const positioningSource = client.slice(
+    client.indexOf('    function compactSettingsSheetRows'),
+    client.indexOf('    function createMenuEntry'));
+const createPositioningFunctions = new Function(
+    'window', 'actionSheetIsVisible',
+    `"use strict";\n${positioningSource}\nreturn { compactSettingsSheetRows, adjustSettingsSheetPosition };`);
+const positionedSheet = {
+    style: { left: '23px', top: '506px' },
+    getBoundingClientRect: () => ({
+        left: 23,
+        right: 365,
+        top: 506,
+        bottom: 760
+    })
+};
+const positioningFunctions = createPositioningFunctions({
+    innerWidth: 358,
+    innerHeight: 740,
+    visualViewport: {
+        offsetLeft: 0,
+        offsetTop: 0,
+        width: 358,
+        height: 740
+    }
+}, () => true);
+positioningFunctions.adjustSettingsSheetPosition(positionedSheet, {
+    right: 345,
+    bottom: 720,
+    inlineLeft: '23px',
+    inlineTop: '506px'
+});
+assert.equal(positionedSheet.style.left, '8px',
+    'A widened settings sheet must be shifted back inside the viewport.');
+assert.equal(positionedSheet.style.top, '466px',
+    'The original bottom edge must be preserved after inserting a row.');
+
+const compactClasses = new Set();
+const compactProperties = new Map();
+const compactRows = Array.from({ length: 6 }, () => ({
+    getBoundingClientRect: () => ({ height: 56 })
+}));
+const compactScroller = {
+    clientHeight: 314,
+    scrollHeight: 336,
+    querySelectorAll: () => compactRows
+};
+const compactSheet = {
+    classList: {
+        add: (name) => compactClasses.add(name),
+        remove: (name) => compactClasses.delete(name)
+    },
+    style: {
+        removeProperty: (name) => compactProperties.delete(name),
+        setProperty: (name, value) => compactProperties.set(name, value)
+    },
+    querySelector: (selector) => selector === '.actionSheetScroller'
+        ? compactScroller
+        : null
+};
+positioningFunctions.compactSettingsSheetRows(compactSheet);
+assert.equal(
+    compactProperties.get('--sleep-timer-settings-row-height'),
+    '52.16px',
+    'Six settings rows must be uniformly compacted to the available short-screen height.');
+assert.equal(compactClasses.has('sleepTimerPluginSettingsSheetCompact'), true,
+    'The compact layout class must be enabled only when the rows do not fit.');
 
 assert.match(client,
     /type="text" inputmode="numeric" pattern="\[0-9\]\*"[^>]*enterkeyhint="done"/,

@@ -1,7 +1,54 @@
+.dialog.actionSheet.sleepTimerPluginSettingsSheet {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: calc(100vw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    max-height: calc(100vh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    max-inline-size: calc(100dvw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    max-block-size: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+}
+
+.sleepTimerPluginSettingsSheet .actionSheetContent,
+.sleepTimerPluginSettingsSheet .actionSheetScroller {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.sleepTimerPluginSettingsSheet .actionSheetScroller {
+    overflow-x: hidden !important;
+    overflow-y: hidden !important;
+}
+
+.sleepTimerPluginSettingsSheet .actionSheetMenuItem {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.sleepTimerPluginSettingsSheet.sleepTimerPluginSettingsSheetCompact .actionSheetMenuItem {
+    height: var(--sleep-timer-settings-row-height) !important;
+    min-height: var(--sleep-timer-settings-row-height) !important;
+    max-height: var(--sleep-timer-settings-row-height) !important;
+    flex: 0 0 var(--sleep-timer-settings-row-height) !important;
+    padding-block: 0 !important;
+}
+
+.sleepTimerPluginMenuItem .actionsheetListItemBody {
+    min-width: 0;
+}
+
 .sleepTimerPluginMenuAside {
     flex: none;
+    max-width: 45%;
+    overflow: hidden;
     margin-inline-start: 1rem;
     font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
