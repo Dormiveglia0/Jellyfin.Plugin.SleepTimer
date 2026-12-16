@@ -57,6 +57,11 @@
     font-weight: 600;
 }
 
+.actionSheetMenuItem.sleepTimerPluginMenuItem:hover .buttonActive,
+.actionSheetMenuItem.sleepTimerPluginCancelRow:hover .buttonActive {
+    color: inherit !important;
+}
+
 .sleepTimerPluginHiddenItem {
     display: none !important;
 }
@@ -190,50 +195,70 @@
 }
 
 .sleepTimerPluginActionBar {
-    padding: 0.35rem 0.65rem 0.45rem;
+    padding: 0.35rem 0.65rem 0.4rem;
     box-sizing: border-box;
 }
 
 .sleepTimerPluginActionSegment {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
     gap: 3px;
     padding: 3px;
-    border-radius: 0.5rem;
+    border-radius: 0.55rem;
     background: color-mix(in srgb, currentColor 8%, transparent);
     box-sizing: border-box;
 }
 
-.sleepTimerPluginActionOption {
-    min-height: 2.15rem;
+.sleepTimerPluginActionSegment .sleepTimerPluginActionOption {
+    position: static !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 2.1rem !important;
+    height: 2.1rem !important;
     margin: 0 !important;
-    padding: 0.3rem 0.55rem !important;
+    padding: 0 0.6rem !important;
     border: 0 !important;
-    border-radius: 0.38rem !important;
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 500;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
+    border-radius: 0.42rem !important;
+    box-sizing: border-box !important;
+    font-family: inherit !important;
+    font-size: 0.84rem !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    outline: none !important;
     box-shadow: none !important;
-    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
 
-.sleepTimerPluginActionOption:not(.is-selected) {
+.sleepTimerPluginActionSegment .sleepTimerPluginActionOption:not(.is-selected) {
     background: transparent !important;
-    color: inherit;
+    color: inherit !important;
     opacity: 0.62;
 }
 
-.sleepTimerPluginActionOption:not(.is-selected):hover {
+.sleepTimerPluginActionSegment .sleepTimerPluginActionOption:not(.is-selected):hover {
     opacity: 0.92;
-    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+    background: color-mix(in srgb, currentColor 9%, transparent) !important;
 }
 
-.sleepTimerPluginActionOption.is-selected {
+.sleepTimerPluginActionSegment .sleepTimerPluginActionOption.is-selected {
     opacity: 1;
-    font-weight: 600;
+    font-weight: 600 !important;
+    background: color-mix(in srgb, currentColor 18%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent) !important;
+}
+
+.sleepTimerPluginActionSegment .sleepTimerPluginActionOption:focus-visible {
+    outline: 0.14rem solid currentColor !important;
+    outline-offset: -0.14rem !important;
 }
 
 .sleepTimerPluginToast {
@@ -273,9 +298,10 @@
 
 @media (forced-colors: active) {
     .sleepTimerPluginWheelBand,
-    .sleepTimerPluginActionOption.is-selected {
+    .sleepTimerPluginActionSegment .sleepTimerPluginActionOption.is-selected {
         border: 1px solid Highlight !important;
-        background: transparent;
+        background: transparent !important;
+        box-shadow: none !important;
     }
 
     .sleepTimerPluginActionSegment {
@@ -298,8 +324,13 @@
 
     .sleepTimerPluginWheelBand,
     .sleepTimerPluginPickerBtn:hover,
-    .sleepTimerPluginActionOption:not(.is-selected):hover {
+    .sleepTimerPluginActionSegment .sleepTimerPluginActionOption:not(.is-selected):hover {
         background: rgb(127 127 127 / 16%) !important;
+    }
+
+    .sleepTimerPluginActionSegment .sleepTimerPluginActionOption.is-selected {
+        background: rgb(127 127 127 / 26%) !important;
+        box-shadow: inset 0 0 0 1px rgb(127 127 127 / 45%) !important;
     }
 }
 

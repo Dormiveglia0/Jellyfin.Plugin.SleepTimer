@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.9.0';
+    const clientBuildVersion = '1.3.10.0';
 
     const copy = {
         zh: {
@@ -1100,7 +1100,7 @@
         const actionButtons = ['pause', 'stop'].map(function (actionKey) {
             const option = document.createElement('button');
             option.type = 'button';
-            option.className = 'sleepTimerPluginActionOption emby-button';
+            option.className = 'sleepTimerPluginActionOption';
             option.dataset.action = actionKey;
             option.textContent = actionLabel(actionKey);
             option.addEventListener('click', function (event) {
@@ -1190,8 +1190,7 @@
         (state.submenu.actionButtons || []).forEach(function (button) {
             const selected = button.dataset.action === state.selectedAction;
             button.classList.toggle('is-selected', selected);
-            button.classList.toggle('raised', selected);
-            button.classList.toggle('button-submit', selected);
+            button.classList.toggle('buttonActive', selected);
             button.setAttribute('aria-pressed', String(selected));
         });
     }

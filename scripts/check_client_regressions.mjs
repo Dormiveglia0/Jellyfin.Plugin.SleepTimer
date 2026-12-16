@@ -128,8 +128,10 @@ assert.doesNotMatch(client, /<input\b/,
     'Custom duration must use the wheel time picker instead of manual text input.');
 assert.match(client, /sleepTimerPluginActionSegment/,
     'The submenu must provide a clear segmented toggle for pause/stop expiry action.');
-assert.match(client, /button\.classList\.toggle\('button-submit', selected\)/,
-    'The active expiry action segment must visibly highlight using Jellyfin button-submit styling.');
+assert.match(client, /button\.classList\.toggle\('buttonActive', selected\)/,
+    'The active expiry action segment must highlight using theme-safe buttonActive styling.');
+assert.doesNotMatch(client, /button-submit/,
+    'Sleep Timer must not attach button-submit to compact submenu controls where custom themes override it for page submit buttons.');
 assert.match(client, /sheet\.style\.animation = 'none';/,
     'Submenu transitions must reset inline style.animation before replaying the entrance animation.');
 assert.match(client, /sheet\.style\.animation =\s*'140ms ease-out 0s 1 normal both running sleepTimerPluginSheetIn';/,

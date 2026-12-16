@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "${TAG}" "${ARTIFACT}" \
               --title "Sleep Timer ${VERSION}" \
-              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release fixes backdrop click dismissal and submenu closing by using inline animations without !important (allowing Jellyfin's scaledown animationend to complete cleanly), and replaces the subtle expiry action text row with a clear segmented Pause/Exit toggle."
+              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release isolates the Pause/Exit segmented toggle from custom-theme .button-submit and .raised overrides (fixing vertical misalignment and dark-on-dark focus text under themes like Abyss), and preserves hover text contrast on active menu rows."
           fi
 
       - name: Update plugin repository manifest
@@ -117,7 +117,7 @@ jobs:
             --source-url "${SOURCE_URL}" \
             --checksum "${CHECKSUM}" \
             --timestamp "${TIMESTAMP}" \
-            --changelog "Fixes backdrop click dismissal and submenu closing by using inline animations without !important (allowing Jellyfin's scaledown animationend to complete cleanly), and replaces the subtle expiry action text row with a clear segmented Pause/Exit toggle."
+            --changelog "Isolates the Pause/Exit segmented toggle from custom-theme .button-submit and .raised overrides (fixing vertical misalignment and dark-on-dark focus text under themes like Abyss), and preserves hover text contrast on active menu rows."
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
