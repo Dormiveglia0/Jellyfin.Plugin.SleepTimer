@@ -31,6 +31,30 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         _applicationPaths = applicationPaths;
         _logger = logger;
         Instance = this;
+        MigrateConfigurationIfNeeded();
+    }
+
+    private void MigrateConfigurationIfNeeded()
+    {
+        const int CurrentConfigurationVersion = 2;
+        if (Configuration.ConfigurationVersion >= CurrentConfigurationVersion)
+        {
+            return;
+        }
+
+        var normalizedPresets = string.Join(
+            ',',
+            (Configuration.PresetMinutes ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        if (string.IsNullOrEmpty(normalizedPresets) ||
+            string.Equals(normalizedPresets, "15,30,45,60,90,120", StringComparison.Ordinal))
+        {
+            Configuration.PresetMinutes = "15,30,60";
+        }
+
+        Configuration.ConfigurationVersion = CurrentConfigurationVersion;
+        SaveConfiguration();
     }
 
     /// <inheritdoc />

@@ -57,9 +57,13 @@
     font-weight: 600;
 }
 
+.sleepTimerPluginHiddenItem {
+    display: none !important;
+}
+
 .sleepTimerPluginSubmenu {
     width: 100%;
-    min-width: 15.5rem;
+    min-width: 12.5rem;
     box-sizing: border-box;
 }
 
@@ -112,8 +116,15 @@
     overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
+    cursor: grab;
+    touch-action: pan-y;
     -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
     mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+}
+
+.sleepTimerPluginWheelCol.is-dragging {
+    scroll-snap-type: none;
+    cursor: grabbing;
 }
 
 .sleepTimerPluginWheelCol::-webkit-scrollbar {

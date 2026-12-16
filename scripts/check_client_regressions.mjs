@@ -126,12 +126,44 @@ assert.doesNotMatch(client, /<h2\b/,
     'The in-place submenu must not render a dialog title header.');
 assert.doesNotMatch(client, /<input\b/,
     'Custom duration must use the wheel time picker instead of manual text input.');
+assert.doesNotMatch(client, /sleepTimerPluginActionRow/,
+    'The submenu should stay limited to the timer options without an extra action row.');
+assert.match(css, /\.sleepTimerPluginHiddenItem\s*\{\s*display:\s*none\s*!important;\s*\}/,
+    'Hidden native ActionSheet items must use display: none !important so Jellyfin listItem flex rules do not show them.');
+assert.match(client, /child\.classList\.add\('sleepTimerPluginHiddenItem'\)/,
+    'Opening the submenu must hide native parent items using the !important class.');
 assert.match(client, /function createWheelColumn/,
     'Custom duration must provide a scroll-wheel time picker.');
+assert.match(client, /addEventListener\('wheel',[\s\S]*?\{ passive: false \}/,
+    'Wheel picker must intercept wheel events to advance strictly one step per notch.');
+assert.match(client, /addEventListener\('pointerdown'/,
+    'Wheel picker must support mouse pointer dragging.');
 assert.match(css, /\.sleepTimerPluginWheelCol\s*\{[\s\S]*?scroll-snap-type:\s*y mandatory;/,
     'The wheel picker columns must use vertical scroll snapping.');
+assert.match(css, /\.sleepTimerPluginWheelCol\.is-dragging\s*\{[\s\S]*?scroll-snap-type:\s*none;/,
+    'Dragging the wheel with a mouse must temporarily disable scroll snap.');
 assert.match(css, /\.sleepTimerPluginWheelItem\s*\{[\s\S]*?scroll-snap-align:\s*center;/,
     'Wheel picker items must snap to center.');
+
+const shrunkSheet = {
+    style: { left: '100px', top: '400px' },
+    getBoundingClientRect: () => ({
+        left: 100,
+        right: 320,
+        top: 400,
+        bottom: 580
+    })
+};
+positioningFunctions.adjustSettingsSheetPosition(shrunkSheet, {
+    right: 345,
+    bottom: 700,
+    inlineLeft: '100px',
+    inlineTop: '400px'
+}, true);
+assert.equal(shrunkSheet.style.left, '125px',
+    'A narrower submenu must stay right-aligned with the native settings sheet.');
+assert.equal(shrunkSheet.style.top, '520px',
+    'A shorter submenu must stay bottom-aligned above the gear button.');
 
 const presetFormatter = client.slice(
     client.indexOf('    function formatPreset'),

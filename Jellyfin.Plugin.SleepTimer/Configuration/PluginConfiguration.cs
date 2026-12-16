@@ -38,4 +38,9 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets a value indicating whether custom durations are available.
     /// </summary>
     public bool AllowCustomDuration { get; set; }
+
+    /// <summary>
+    /// Gets or sets the schema version used for one-time default migrations.
+    /// </summary>
+    public int ConfigurationVersion { get; set; }
 }

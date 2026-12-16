@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.5.0';
+    const clientBuildVersion = '1.3.6.0';
 
     const copy = {
         zh: {
@@ -21,7 +21,6 @@
             statusPaused: '已暂停',
             pause: '暂停播放',
             stop: '退出视频',
-            actionLabel: '到时操作',
             custom: '自定义',
             back: '返回',
             confirm: '确定',
@@ -44,7 +43,6 @@
             statusPaused: 'Paused',
             pause: 'Pause playback',
             stop: 'Exit video',
-            actionLabel: 'When time ends',
             custom: 'Custom',
             back: 'Back',
             confirm: 'Confirm',
@@ -267,18 +265,20 @@
         updateSubmenuBusyState();
 
         try {
+            const action = state.options.defaultAction;
             const result = await apiRequest('timer', 'POST', {
                 durationMinutes: duration,
-                action: state.selectedAction,
+                action: action,
                 deviceId: deviceId()
             });
 
+            state.selectedAction = action;
             state.status = useCurrentPlaybackState(normalizeStatus(result));
             renderMenuEntries();
             closeActiveActionSheet();
             showToast(text('started', {
                 minutes: duration,
-                action: actionLabel(state.selectedAction)
+                action: actionLabel(action)
             }));
         } catch (error) {
             console.error('[Sleep Timer] Could not start timer:', error);
@@ -382,7 +382,9 @@
         }
 
         const rows = Array.from(scroller.querySelectorAll('.actionSheetMenuItem'))
-            .filter(function (row) { return !row.hidden; });
+            .filter(function (row) {
+                return !row.hidden && !row.classList?.contains('sleepTimerPluginHiddenItem');
+            });
         if (!rows.length) {
             return;
         }
@@ -403,7 +405,7 @@
         sheet.classList.add('sleepTimerPluginSettingsSheetCompact');
     }
 
-    function adjustSettingsSheetPosition(sheet, previousLayout) {
+    function adjustSettingsSheetPosition(sheet, previousLayout, anchorEdges) {
         if (!actionSheetIsVisible(sheet)) {
             return;
         }
@@ -425,8 +427,10 @@
         const inlineLeft = sheet.style.left;
         const left = Number.parseFloat(inlineLeft);
         if (Number.isFinite(left) &&
-            (!previousLayout || inlineLeft === previousLayout.inlineLeft)) {
-            let delta = Math.min(0, targetRight - rect.right);
+            (anchorEdges || !previousLayout || inlineLeft === previousLayout.inlineLeft)) {
+            let delta = anchorEdges
+                ? targetRight - rect.right
+                : Math.min(0, targetRight - rect.right);
             if (rect.left + delta < minLeft) {
                 delta += minLeft - (rect.left + delta);
             }
@@ -438,8 +442,10 @@
         const inlineTop = sheet.style.top;
         const top = Number.parseFloat(inlineTop);
         if (Number.isFinite(top) &&
-            (!previousLayout || inlineTop === previousLayout.inlineTop)) {
-            let delta = Math.min(0, targetBottom - rect.bottom);
+            (anchorEdges || !previousLayout || inlineTop === previousLayout.inlineTop)) {
+            let delta = anchorEdges
+                ? targetBottom - rect.bottom
+                : Math.min(0, targetBottom - rect.bottom);
             if (rect.top + delta < minTop) {
                 delta += minTop - (rect.top + delta);
             }
@@ -449,16 +455,19 @@
         }
     }
 
-    function fitSettingsSheetAfterInsertion(sheet, previousLayout) {
+    function fitSettingsSheetAfterInsertion(sheet, previousLayout, anchorEdges) {
         // Jellyfin positions the action sheet before the observer adds our row.
-        // Preserve its intended bottom/right edges after the sheet grows.
+        // Preserve its intended bottom/right edges after the sheet changes size.
         compactSettingsSheetRows(sheet);
-        adjustSettingsSheetPosition(sheet, previousLayout);
+        adjustSettingsSheetPosition(sheet, previousLayout, Boolean(anchorEdges));
         window.requestAnimationFrame(function () {
             // A custom theme or an orientation change can still alter geometry
             // after insertion; keep the final painted sheet inside the viewport.
             compactSettingsSheetRows(sheet);
-            adjustSettingsSheetPosition(sheet, null);
+            adjustSettingsSheetPosition(
+                sheet,
+                anchorEdges ? previousLayout : null,
+                Boolean(anchorEdges));
         });
     }
 
@@ -641,6 +650,7 @@
         }
         (current.hiddenItems || []).forEach(function (item) {
             if (item && item.isConnected) {
+                item.classList.remove('sleepTimerPluginHiddenItem');
                 item.hidden = false;
             }
         });
@@ -674,27 +684,9 @@
         column.appendChild(topSpacer);
 
         const items = [];
-        for (let index = 0; index < count; index += 1) {
-            const item = document.createElement('div');
-            item.className = 'sleepTimerPluginWheelItem';
-            item.setAttribute('role', 'option');
-            item.setAttribute('aria-selected', 'false');
-            item.dataset.value = String(index);
-            item.textContent = index + ' ' + unit;
-            item.addEventListener('click', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                setValue(index);
-                column.scrollTo({ top: index * wheelItemHeight, behavior: 'smooth' });
-                syncSelection();
-            });
-            column.appendChild(item);
-            items.push(item);
-        }
-
-        const bottomSpacer = document.createElement('div');
-        bottomSpacer.className = 'sleepTimerPluginWheelSpacer';
-        column.appendChild(bottomSpacer);
+        let suppressNextClick = false;
+        let programmaticTarget = null;
+        let programmaticTimerId = null;
 
         function syncSelection() {
             const selected = getValue();
@@ -705,8 +697,155 @@
             });
         }
 
+        function scrollToIndex(index, smooth) {
+            const clamped = Math.max(0, Math.min(count - 1, index));
+            setValue(clamped);
+            syncSelection();
+            if (programmaticTimerId) {
+                window.clearTimeout(programmaticTimerId);
+                programmaticTimerId = null;
+            }
+            if (smooth) {
+                programmaticTarget = clamped;
+                column.scrollTo({ top: clamped * wheelItemHeight, behavior: 'smooth' });
+                programmaticTimerId = window.setTimeout(function () {
+                    programmaticTarget = null;
+                    programmaticTimerId = null;
+                }, 260);
+            } else {
+                programmaticTarget = null;
+                column.scrollTop = clamped * wheelItemHeight;
+            }
+        }
+
+        for (let index = 0; index < count; index += 1) {
+            const item = document.createElement('div');
+            item.className = 'sleepTimerPluginWheelItem';
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', 'false');
+            item.dataset.value = String(index);
+            item.textContent = index + ' ' + unit;
+            item.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (suppressNextClick) {
+                    suppressNextClick = false;
+                    return;
+                }
+                scrollToIndex(index, true);
+            });
+            column.appendChild(item);
+            items.push(item);
+        }
+
+        const bottomSpacer = document.createElement('div');
+        bottomSpacer.className = 'sleepTimerPluginWheelSpacer';
+        column.appendChild(bottomSpacer);
+
+        // Mouse wheel: strictly 1 item per notch (or accumulated trackpad step).
+        let wheelAccum = 0;
+        let wheelLockUntil = 0;
+        column.addEventListener('wheel', function (event) {
+            if (!event.deltaY) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+
+            const now = Date.now();
+            const isDiscreteNotch = event.deltaMode !== 0 || Math.abs(event.deltaY) >= 40;
+            if (isDiscreteNotch) {
+                wheelAccum = 0;
+                if (now < wheelLockUntil) {
+                    return;
+                }
+                wheelLockUntil = now + 45;
+                scrollToIndex(getValue() + Math.sign(event.deltaY), true);
+                return;
+            }
+
+            wheelAccum += event.deltaY;
+            if (Math.abs(wheelAccum) >= 28) {
+                const direction = Math.sign(wheelAccum);
+                wheelAccum = 0;
+                scrollToIndex(getValue() + direction, true);
+            }
+        }, { passive: false });
+
+        // Mouse drag support (touch scrolls natively).
+        let dragPointerId = null;
+        let dragStartY = 0;
+        let dragStartScrollTop = 0;
+        let dragMoved = false;
+
+        function endPointerDrag(event) {
+            if (dragPointerId === null || event.pointerId !== dragPointerId) {
+                return;
+            }
+            dragPointerId = null;
+            column.classList.remove('is-dragging');
+            try {
+                column.releasePointerCapture(event.pointerId);
+            } catch {
+                // Pointer capture may already be released.
+            }
+            if (dragMoved) {
+                suppressNextClick = true;
+                window.setTimeout(function () { suppressNextClick = false; }, 0);
+                const nearest = Math.round(column.scrollTop / wheelItemHeight);
+                scrollToIndex(nearest, true);
+            }
+            dragMoved = false;
+        }
+
+        column.addEventListener('pointerdown', function (event) {
+            if (event.pointerType === 'touch' || event.button !== 0) {
+                return;
+            }
+            dragPointerId = event.pointerId;
+            dragStartY = event.clientY;
+            dragStartScrollTop = column.scrollTop;
+            dragMoved = false;
+            programmaticTarget = null;
+            column.classList.add('is-dragging');
+            try {
+                column.setPointerCapture(event.pointerId);
+            } catch {
+                // Ignore capture failures on synthetic events.
+            }
+        });
+
+        column.addEventListener('pointermove', function (event) {
+            if (dragPointerId === null || event.pointerId !== dragPointerId) {
+                return;
+            }
+            const deltaY = event.clientY - dragStartY;
+            if (!dragMoved && Math.abs(deltaY) >= 4) {
+                dragMoved = true;
+            }
+            if (!dragMoved) {
+                return;
+            }
+            event.preventDefault();
+            const maxScroll = (count - 1) * wheelItemHeight;
+            const nextTop = Math.max(0, Math.min(maxScroll, dragStartScrollTop - deltaY));
+            column.scrollTop = nextTop;
+            const nearest = Math.max(0, Math.min(count - 1, Math.round(nextTop / wheelItemHeight)));
+            if (nearest !== getValue()) {
+                setValue(nearest);
+                syncSelection();
+            }
+        });
+
+        column.addEventListener('pointerup', endPointerDrag);
+        column.addEventListener('pointercancel', endPointerDrag);
+
+        // Touch / native scroll snapping sync.
         let snapTimerId = null;
         column.addEventListener('scroll', function () {
+            if (dragPointerId !== null || programmaticTarget !== null) {
+                return;
+            }
             if (snapTimerId) {
                 window.clearTimeout(snapTimerId);
             }
@@ -716,7 +855,7 @@
             setValue(index);
             syncSelection();
             snapTimerId = window.setTimeout(function () {
-                column.scrollTo({ top: index * wheelItemHeight, behavior: 'smooth' });
+                scrollToIndex(index, true);
             }, 90);
         }, { passive: true });
 
@@ -727,19 +866,13 @@
             event.preventDefault();
             event.stopPropagation();
             const delta = event.key === 'ArrowDown' ? 1 : -1;
-            const next = Math.max(0, Math.min(count - 1, getValue() + delta));
-            setValue(next);
-            column.scrollTo({ top: next * wheelItemHeight, behavior: 'smooth' });
-            syncSelection();
+            scrollToIndex(getValue() + delta, true);
         });
 
         return {
             element: column,
             jumpTo: function (value) {
-                const clamped = Math.max(0, Math.min(count - 1, value));
-                setValue(clamped);
-                column.scrollTop = clamped * wheelItemHeight;
-                syncSelection();
+                scrollToIndex(value, false);
             }
         };
     }
@@ -753,7 +886,7 @@
         cleanupSubmenuState();
 
         const rectBeforeSwitch = sheet.getBoundingClientRect();
-        const previousLayout = {
+        const anchorLayout = {
             right: rectBeforeSwitch.right,
             bottom: rectBeforeSwitch.bottom,
             inlineLeft: sheet.style.left,
@@ -762,11 +895,18 @@
 
         const hiddenItems = [];
         Array.from(scroller.children).forEach(function (child) {
-            if (!child.hidden) {
+            if (!child.classList.contains('sleepTimerPluginHiddenItem')) {
+                child.classList.add('sleepTimerPluginHiddenItem');
                 child.hidden = true;
                 hiddenItems.push(child);
             }
         });
+        const sheetTitle = sheet.querySelector('.actionSheetTitle');
+        if (sheetTitle && !sheetTitle.classList.contains('sleepTimerPluginHiddenItem')) {
+            sheetTitle.classList.add('sleepTimerPluginHiddenItem');
+            sheetTitle.hidden = true;
+            hiddenItems.push(sheetTitle);
+        }
 
         sheet.classList.add('sleepTimerPluginSubmenuActive');
 
@@ -776,7 +916,7 @@
             event.stopPropagation();
         });
 
-        // View 1: Sleep Timer submenu (no title, native rows)
+        // View 1: Native-style Sleep Timer submenu (no title, presets + Custom)
         const menuView = document.createElement('div');
         menuView.className = 'sleepTimerPluginSubmenuView';
 
@@ -791,9 +931,6 @@
         cancelRow.classList.add('sleepTimerPluginCancelRow');
         cancelRow.querySelector('.actionSheetItemText').classList.add('buttonActive');
         cancelWrap.appendChild(cancelRow);
-        const cancelDivider = document.createElement('div');
-        cancelDivider.className = 'sleepTimerPluginSubmenuDivider';
-        cancelWrap.appendChild(cancelDivider);
         menuView.appendChild(cancelWrap);
 
         state.options.presetMinutes.forEach(function (minutes) {
@@ -826,7 +963,7 @@
                     minuteControl.jumpTo(selectedMinutes);
                 });
             }
-            fitSettingsSheetAfterInsertion(sheet, null);
+            fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
         }
 
         if (state.options.allowCustomDuration) {
@@ -912,22 +1049,6 @@
             pickerView.appendChild(pickerActions);
         }
 
-        const actionDivider = document.createElement('div');
-        actionDivider.className = 'sleepTimerPluginSubmenuDivider';
-        menuView.appendChild(actionDivider);
-
-        const actionRow = createNativeRowButton(
-            text('actionLabel'),
-            actionLabel(state.selectedAction),
-            inheritedClasses,
-            function () {
-                state.selectedAction = state.selectedAction === 'stop' ? 'pause' : 'stop';
-                renderSubmenuStatus();
-            });
-        actionRow.classList.add('sleepTimerPluginActionRow');
-        actionRow.querySelector('.actionSheetItemText').classList.add('secondaryText');
-        menuView.appendChild(actionRow);
-
         container.appendChild(menuView);
         if (pickerView) {
             container.appendChild(pickerView);
@@ -945,13 +1066,12 @@
             hiddenItems: hiddenItems,
             cancelWrap: cancelWrap,
             cancelRow: cancelRow,
-            actionRow: actionRow,
             onSheetClose: onSheetClose
         };
 
         renderSubmenuStatus();
         updateSubmenuBusyState();
-        fitSettingsSheetAfterInsertion(sheet, previousLayout);
+        fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
 
         loadStatus().catch(function (error) {
             console.warn('[Sleep Timer] Could not refresh status for submenu:', error);
@@ -982,12 +1102,6 @@
             if (aside.textContent !== label) {
                 aside.textContent = label;
             }
-        }
-
-        const actionAside = state.submenu.actionRow.querySelector('.sleepTimerPluginMenuAside');
-        const nextActionText = actionLabel(state.selectedAction);
-        if (actionAside.textContent !== nextActionText) {
-            actionAside.textContent = nextActionText;
         }
     }
 
