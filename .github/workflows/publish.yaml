@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "${TAG}" "${ARTIFACT}" \
               --title "Sleep Timer ${VERSION}" \
-              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release restores the expiry action toggle row (pause or exit video) in the Sleep Timer submenu and adds a native-style entrance animation when opening or switching between the submenu and custom wheel time picker."
+              --notes "Theme-aware sleep timer for Jellyfin Web 10.11.x. This release fixes the submenu transition animation by clearing Jellyfin's inline ActionSheet animation and replaying native-matched 140ms scale-up keyframes, prevents mid-animation layout shifts, and overrides Jellyfin's 5em aside margin so the submenu stays compact."
           fi
 
       - name: Update plugin repository manifest
@@ -117,7 +117,7 @@ jobs:
             --source-url "${SOURCE_URL}" \
             --checksum "${CHECKSUM}" \
             --timestamp "${TIMESTAMP}" \
-            --changelog "Restores the expiry action toggle row (pause or exit video) in the Sleep Timer submenu and adds a native-style entrance animation when opening or switching between the submenu and custom wheel time picker."
+            --changelog "Fixes submenu transition animation by clearing Jellyfin's inline ActionSheet animation and replaying native-matched 140ms scale-up keyframes, prevents mid-animation layout shifts, and overrides Jellyfin's 5em aside margin so the submenu stays compact."
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

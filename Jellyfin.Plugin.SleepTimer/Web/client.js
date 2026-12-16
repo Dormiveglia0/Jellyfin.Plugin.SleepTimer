@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.7.0';
+    const clientBuildVersion = '1.3.8.0';
 
     const copy = {
         zh: {
@@ -957,23 +957,25 @@
 
         function triggerSubmenuAnimation() {
             sheet.classList.remove('sleepTimerPluginSheetAnimate');
+            sheet.style.animation = 'none';
             void sheet.offsetWidth;
+            sheet.style.removeProperty('animation');
             sheet.classList.add('sleepTimerPluginSheetAnimate');
         }
 
         function switchSubmenuView(mode) {
             sheet.classList.remove('sleepTimerPluginSheetAnimate');
+            sheet.style.animation = 'none';
             menuView.hidden = mode !== 'menu';
             if (pickerView) {
                 pickerView.hidden = mode !== 'picker';
             }
             if (mode === 'picker' && hourControl && minuteControl) {
-                window.requestAnimationFrame(function () {
-                    hourControl.jumpTo(selectedHours);
-                    minuteControl.jumpTo(selectedMinutes);
-                });
+                hourControl.jumpTo(selectedHours);
+                minuteControl.jumpTo(selectedMinutes);
             }
-            fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
+            compactSettingsSheetRows(sheet);
+            adjustSettingsSheetPosition(sheet, anchorLayout, true);
             triggerSubmenuAnimation();
         }
 
@@ -1099,7 +1101,9 @@
 
         renderSubmenuStatus();
         updateSubmenuBusyState();
-        fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
+        sheet.style.animation = 'none';
+        compactSettingsSheetRows(sheet);
+        adjustSettingsSheetPosition(sheet, anchorLayout, true);
         triggerSubmenuAnimation();
 
         loadStatus().catch(function (error) {

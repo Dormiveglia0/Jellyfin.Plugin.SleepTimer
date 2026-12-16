@@ -53,7 +53,7 @@ var embeddedStyles = ReadResource(
     pluginAssembly,
     "Jellyfin.Plugin.SleepTimer.Web.client.css");
 AssertContains(
-    "clientBuildVersion = '1.3.7.0'",
+    "clientBuildVersion = '1.3.8.0'",
     embeddedClient,
     "The packaged browser client must carry the release version.");
 AssertContains(
