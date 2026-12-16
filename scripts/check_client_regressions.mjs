@@ -336,4 +336,26 @@ function createHarness({ closeOnBack = true, initiallyVisible = true } = {}) {
     assert.equal(harness.metrics().dialogCalls, 1);
 }
 
+const showDialogSource = client.slice(
+    client.indexOf('    function showDialog'),
+    client.indexOf('    function closeDialog'));
+assert.match(showDialogSource, /sleepTimerPluginTitleIcon/,
+    'The dialog header should include a title icon.');
+assert.match(showDialogSource, /dialog\.focus\(\{ preventScroll: true \}\)/,
+    'Opening the dialog must focus the dialog container instead of the close button.');
+assert.doesNotMatch(showDialogSource, /closeButton\.focus\(/,
+    'The close button must not receive initial focus on dialog open.');
+assert.match(css, /\.sleepTimerPluginDialog:focus\s*\{\s*outline:\s*none;\s*\}/,
+    'The dialog container must suppress the focus ring when focused programmatically.');
+
+const renderStatusSource = client.slice(
+    client.indexOf('    function renderDialogStatus'),
+    client.indexOf('    function updateDialogBusyState'));
+assert.match(renderStatusSource, /sleepTimerPluginStatusBadge/,
+    'The active status card must render the running/paused status badge.');
+assert.match(renderStatusSource, /text\('statusPaused'\)/,
+    'The status badge must show the paused label when playback is paused.');
+assert.match(renderStatusSource, /text\('statusRunning'\)/,
+    'The status badge must show the running label when playback is active.');
+
 console.log('Client UI regression checks passed.');

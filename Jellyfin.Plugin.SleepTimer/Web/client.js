@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.3.0';
+    const clientBuildVersion = '1.3.4.0';
 
     const copy = {
         zh: {
@@ -20,6 +20,8 @@
             active: '剩余 {time}',
             activeMeta: '时间结束时 · {action}',
             activeTitle: '定时关闭：剩余 {time}',
+            statusRunning: '运行中',
+            statusPaused: '已暂停',
             pause: '暂停播放',
             stop: '退出视频',
             actionLabel: '时间结束时',
@@ -42,6 +44,8 @@
             active: '{time} remaining',
             activeMeta: 'When time ends · {action}',
             activeTitle: 'Sleep timer: {time} remaining',
+            statusRunning: 'Active',
+            statusPaused: 'Paused',
             pause: 'Pause playback',
             stop: 'Exit video',
             actionLabel: 'When time is up',
@@ -537,17 +541,20 @@
     function renderMenuEntries() {
         const seconds = remainingSeconds();
         const active = state.status.isActive && seconds > 0;
+        const paused = active && Boolean(state.status.isPaused);
         document.querySelectorAll('.sleepTimerPluginMenuItem').forEach(function (button) {
             const aside = button.querySelector('.sleepTimerPluginMenuAside');
             const countdown = active ? formatRemaining(seconds) : text('menuInactive');
             const ariaDetail = active
-                ? text('activeMeta', { action: actionLabel(state.status.action) })
+                ? (paused ? text('statusPaused') + ', ' : '') +
+                    text('activeMeta', { action: actionLabel(state.status.action) })
                 : text('menuHint');
             const ariaLabel =
                 text('title') + ', ' + countdown + ', ' + ariaDetail;
 
             button.classList.toggle('is-active', active);
-            aside.classList.toggle('buttonActive', active);
+            button.classList.toggle('is-paused', paused);
+            aside.classList.toggle('buttonActive', active && !paused);
             if (aside.textContent !== countdown) {
                 aside.textContent = countdown;
             }
@@ -713,14 +720,21 @@
             '<section class="sleepTimerPluginDialog dialog" role="dialog" aria-modal="true" aria-labelledby="sleepTimerPluginTitle" tabindex="-1">',
             '  <header class="sleepTimerPluginHeader">',
             '    <div class="sleepTimerPluginTitleGroup">',
+            '      <span class="material-icons sleepTimerPluginTitleIcon" aria-hidden="true">timer</span>',
             '      <h2 id="sleepTimerPluginTitle">' + text('title') + '</h2>',
             '    </div>',
             '    <button type="button" class="sleepTimerPluginClose paper-icon-button-light" aria-label="' + text('close') + '">',
             '      <span class="material-icons" aria-hidden="true">close</span>',
             '    </button>',
             '  </header>',
-            '  <div class="sleepTimerPluginStatus" aria-live="polite">',
-            '    <div class="sleepTimerPluginStatusTime"></div>',
+            '  <div class="sleepTimerPluginStatus" aria-live="polite" hidden>',
+            '    <div class="sleepTimerPluginStatusRow">',
+            '      <div class="sleepTimerPluginStatusTime"></div>',
+            '      <span class="sleepTimerPluginStatusBadge">',
+            '        <span class="sleepTimerPluginStatusDot" aria-hidden="true"></span>',
+            '        <span class="sleepTimerPluginStatusBadgeText"></span>',
+            '      </span>',
+            '    </div>',
             '    <div class="sleepTimerPluginStatusMeta secondaryText"></div>',
             '  </div>',
             '  <div class="sleepTimerPluginSection">',
@@ -806,6 +820,7 @@
             });
         }
 
+        const dialog = overlay.querySelector('.sleepTimerPluginDialog');
         overlay.querySelector('.sleepTimerPluginCancel').addEventListener('click', cancelTimer);
 
         const keyHandler = function (event) {
@@ -830,7 +845,8 @@
 
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
+            if (event.shiftKey &&
+                (document.activeElement === first || document.activeElement === dialog)) {
                 event.preventDefault();
                 last.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
@@ -841,7 +857,7 @@
         const focusInHandler = function (event) {
             if (state.dialog?.overlay === overlay && !overlay.contains(event.target)) {
                 event.stopPropagation();
-                closeButton.focus({ preventScroll: true });
+                dialog.focus({ preventScroll: true });
             }
         };
         document.addEventListener('keydown', keyHandler);
@@ -856,7 +872,7 @@
         renderActionButtons();
         renderDialogStatus();
         updateDialogBusyState();
-        closeButton.focus({ preventScroll: true });
+        dialog.focus({ preventScroll: true });
 
         loadStatus().catch(function (error) {
             console.warn('[Sleep Timer] Could not refresh status for dialog:', error);
@@ -898,15 +914,24 @@
 
         const status = state.dialog.overlay.querySelector('.sleepTimerPluginStatus');
         const statusTime = status.querySelector('.sleepTimerPluginStatusTime');
+        const statusBadge = status.querySelector('.sleepTimerPluginStatusBadge');
+        const statusBadgeText = status.querySelector('.sleepTimerPluginStatusBadgeText');
         const statusMeta = status.querySelector('.sleepTimerPluginStatusMeta');
         const cancel = state.dialog.overlay.querySelector('.sleepTimerPluginCancel');
         if (state.status.isActive) {
+            const paused = Boolean(state.status.isPaused);
             status.hidden = false;
             status.classList.add('is-active');
-            statusTime.classList.add('buttonActive');
+            status.classList.toggle('is-paused', paused);
+            statusTime.classList.toggle('buttonActive', !paused);
             statusTime.textContent = text('active', {
                 time: formatRemaining(remainingSeconds())
             });
+            statusBadge.classList.toggle('is-paused', paused);
+            statusBadge.classList.toggle('buttonActive', !paused);
+            statusBadgeText.textContent = paused
+                ? text('statusPaused')
+                : text('statusRunning');
             statusMeta.hidden = false;
             statusMeta.textContent = text('activeMeta', {
                 action: actionLabel(state.status.action)
@@ -914,9 +939,11 @@
             cancel.hidden = false;
         } else {
             status.hidden = true;
-            status.classList.remove('is-active');
+            status.classList.remove('is-active', 'is-paused');
             statusTime.classList.remove('buttonActive');
             statusTime.textContent = '';
+            statusBadge.classList.remove('is-paused', 'buttonActive');
+            statusBadgeText.textContent = '';
             statusMeta.hidden = true;
             statusMeta.textContent = '';
             cancel.hidden = true;
