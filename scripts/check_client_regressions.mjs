@@ -126,8 +126,12 @@ assert.doesNotMatch(client, /<h2\b/,
     'The in-place submenu must not render a dialog title header.');
 assert.doesNotMatch(client, /<input\b/,
     'Custom duration must use the wheel time picker instead of manual text input.');
-assert.doesNotMatch(client, /sleepTimerPluginActionRow/,
-    'The submenu should stay limited to the timer options without an extra action row.');
+assert.match(client, /sleepTimerPluginActionRow/,
+    'The submenu must provide the expiry action toggle row (pause / stop).');
+assert.match(client, /sleepTimerPluginSheetAnimate/,
+    'Opening or switching submenu views must play a native-style sheet transition animation.');
+assert.match(css, /@keyframes sleepTimerPluginSheetIn/,
+    'Stylesheet must define the submenu entrance animation keyframes.');
 assert.match(css, /\.sleepTimerPluginHiddenItem\s*\{\s*display:\s*none\s*!important;\s*\}/,
     'Hidden native ActionSheet items must use display: none !important so Jellyfin listItem flex rules do not show them.');
 assert.match(client, /child\.classList\.add\('sleepTimerPluginHiddenItem'\)/,

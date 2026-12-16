@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.6.0';
+    const clientBuildVersion = '1.3.7.0';
 
     const copy = {
         zh: {
@@ -21,6 +21,7 @@
             statusPaused: '已暂停',
             pause: '暂停播放',
             stop: '退出视频',
+            actionLabel: '到时操作',
             custom: '自定义',
             back: '返回',
             confirm: '确定',
@@ -43,6 +44,7 @@
             statusPaused: 'Paused',
             pause: 'Pause playback',
             stop: 'Exit video',
+            actionLabel: 'When time ends',
             custom: 'Custom',
             back: 'Back',
             confirm: 'Confirm',
@@ -265,14 +267,13 @@
         updateSubmenuBusyState();
 
         try {
-            const action = state.options.defaultAction;
+            const action = state.selectedAction === 'stop' ? 'stop' : 'pause';
             const result = await apiRequest('timer', 'POST', {
                 durationMinutes: duration,
                 action: action,
                 deviceId: deviceId()
             });
 
-            state.selectedAction = action;
             state.status = useCurrentPlaybackState(normalizeStatus(result));
             renderMenuEntries();
             closeActiveActionSheet();
@@ -643,7 +644,9 @@
             current.sheet.removeEventListener('close', current.onSheetClose);
         }
         if (current.sheet && current.sheet.isConnected) {
-            current.sheet.classList.remove('sleepTimerPluginSubmenuActive');
+            current.sheet.classList.remove(
+                'sleepTimerPluginSubmenuActive',
+                'sleepTimerPluginSheetAnimate');
         }
         if (current.container && current.container.isConnected) {
             current.container.remove();
@@ -952,7 +955,14 @@
         let selectedHours = Math.floor(initialTotal / 60);
         let selectedMinutes = initialTotal % 60;
 
+        function triggerSubmenuAnimation() {
+            sheet.classList.remove('sleepTimerPluginSheetAnimate');
+            void sheet.offsetWidth;
+            sheet.classList.add('sleepTimerPluginSheetAnimate');
+        }
+
         function switchSubmenuView(mode) {
+            sheet.classList.remove('sleepTimerPluginSheetAnimate');
             menuView.hidden = mode !== 'menu';
             if (pickerView) {
                 pickerView.hidden = mode !== 'picker';
@@ -964,6 +974,7 @@
                 });
             }
             fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
+            triggerSubmenuAnimation();
         }
 
         if (state.options.allowCustomDuration) {
@@ -1049,6 +1060,22 @@
             pickerView.appendChild(pickerActions);
         }
 
+        const actionDivider = document.createElement('div');
+        actionDivider.className = 'sleepTimerPluginSubmenuDivider';
+        menuView.appendChild(actionDivider);
+
+        const actionRow = createNativeRowButton(
+            text('actionLabel'),
+            actionLabel(state.selectedAction),
+            inheritedClasses,
+            function () {
+                state.selectedAction = state.selectedAction === 'stop' ? 'pause' : 'stop';
+                renderSubmenuStatus();
+            });
+        actionRow.classList.add('sleepTimerPluginActionRow');
+        actionRow.querySelector('.actionSheetItemText').classList.add('secondaryText');
+        menuView.appendChild(actionRow);
+
         container.appendChild(menuView);
         if (pickerView) {
             container.appendChild(pickerView);
@@ -1066,12 +1093,14 @@
             hiddenItems: hiddenItems,
             cancelWrap: cancelWrap,
             cancelRow: cancelRow,
+            actionRow: actionRow,
             onSheetClose: onSheetClose
         };
 
         renderSubmenuStatus();
         updateSubmenuBusyState();
         fitSettingsSheetAfterInsertion(sheet, anchorLayout, true);
+        triggerSubmenuAnimation();
 
         loadStatus().catch(function (error) {
             console.warn('[Sleep Timer] Could not refresh status for submenu:', error);
@@ -1102,6 +1131,12 @@
             if (aside.textContent !== label) {
                 aside.textContent = label;
             }
+        }
+
+        const actionAside = state.submenu.actionRow.querySelector('.sleepTimerPluginMenuAside');
+        const nextActionText = actionLabel(state.selectedAction);
+        if (actionAside.textContent !== nextActionText) {
+            actionAside.textContent = nextActionText;
         }
     }
 
