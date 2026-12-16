@@ -187,7 +187,7 @@ public sealed class SleepTimerController : ControllerBase
             .Take(12)
             .ToArray();
 
-        return presets.Length > 0 ? presets : [15, 30, 60, 120];
+        return presets.Length > 0 ? presets : [15, 30, 60];
     }
 
     private static SleepTimerAction ParseAction(

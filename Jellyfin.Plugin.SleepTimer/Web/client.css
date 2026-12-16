@@ -38,7 +38,8 @@
     padding-block: 0 !important;
 }
 
-.sleepTimerPluginMenuItem .actionsheetListItemBody {
+.sleepTimerPluginMenuItem .actionsheetListItemBody,
+.sleepTimerPluginSubmenuItem .actionsheetListItemBody {
     min-width: 0;
 }
 
@@ -56,321 +57,125 @@
     font-weight: 600;
 }
 
-.sleepTimerPluginOverlay {
-    position: fixed;
-    inset: 0;
-    z-index: 100000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    padding: clamp(1rem, 3vw, 2rem);
-    color: inherit;
-    background: rgb(0 0 0 / 48%);
-    animation: sleepTimerPluginFadeIn 160ms ease-out;
-    isolation: isolate;
-}
-
-.sleepTimerPluginDialog {
-    width: min(25rem, 100%);
-    max-height: calc(100dvh - 2rem);
-    box-sizing: border-box;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 1.2rem;
-    border: 0;
-    border-radius: 0.85rem;
-    color: inherit;
-    box-shadow:
-        0 1.25rem 3.5rem rgb(0 0 0 / 42%),
-        inset 0 0 0 1px color-mix(in srgb, currentColor 13%, transparent);
-    animation: sleepTimerPluginDialogIn 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.sleepTimerPluginDialog:focus {
-    outline: none;
-}
-
-.sleepTimerPluginHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-}
-
-.sleepTimerPluginTitleGroup {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.sleepTimerPluginTitleIcon {
-    flex: none;
-    font-size: 1.35rem;
-    opacity: 0.88;
-}
-
-.sleepTimerPluginTitleGroup h2 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.015em;
-}
-
-.sleepTimerPluginClose {
-    display: inline-flex;
-    width: 2.75rem;
-    height: 2.75rem;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    color: inherit;
-    background: transparent;
-    cursor: pointer;
-    transition: background-color 140ms ease-out;
-}
-
-.sleepTimerPluginClose:hover {
-    background: color-mix(in srgb, currentColor 10%, transparent);
-}
-
-.sleepTimerPluginClose .material-icons {
-    font-size: 1.55rem;
-}
-
-.sleepTimerPluginStatus {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-height: 0;
-    box-sizing: border-box;
-    margin-top: 0.75rem;
-    padding: 0.8rem 0.95rem;
-    border-radius: 0.65rem;
-    background: color-mix(in srgb, currentColor 6%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.sleepTimerPluginStatus[hidden] {
-    display: none;
-}
-
-.sleepTimerPluginStatusRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-.sleepTimerPluginStatusTime {
-    font-size: 1.4rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 650;
-    line-height: 1.15;
-    white-space: nowrap;
-}
-
-.sleepTimerPluginStatus.is-paused .sleepTimerPluginStatusTime {
-    opacity: 0.78;
-}
-
-.sleepTimerPluginStatusBadge {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.38rem;
-    padding: 0.22rem 0.58rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
-    background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.sleepTimerPluginStatusBadge.is-paused {
-    opacity: 0.8;
-}
-
-.sleepTimerPluginStatusDot {
-    width: 0.42rem;
-    height: 0.42rem;
-    flex: none;
-    border-radius: 50%;
-    background: currentColor;
-    animation: sleepTimerPluginPulse 2.2s ease-in-out infinite;
-}
-
-.sleepTimerPluginStatusBadge.is-paused .sleepTimerPluginStatusDot {
-    animation: none;
-    opacity: 0.65;
-}
-
-.sleepTimerPluginStatusMeta {
-    font-size: 0.84rem;
-    line-height: 1.35;
-    text-align: start;
-}
-
-.sleepTimerPluginSection,
-.sleepTimerPluginCustom {
-    margin-top: 0.95rem;
-}
-
-.sleepTimerPluginLabel {
-    display: block;
-    margin-bottom: 0.48rem;
-    font-size: 0.88rem;
-    font-weight: 600;
-    line-height: 1.35;
-}
-
-.sleepTimerPluginActions,
-.sleepTimerPluginPresets {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.48rem;
-}
-
-.sleepTimerPluginPresets {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.sleepTimerPluginDialog .sleepTimerPluginChoice,
-.sleepTimerPluginDialog .sleepTimerPluginPreset,
-.sleepTimerPluginDialog .sleepTimerPluginStart,
-.sleepTimerPluginDialog .sleepTimerPluginCancel {
-    min-height: max(3rem, 44px);
-    box-sizing: border-box;
-    margin: 0;
-    border: 0;
-    border-radius: 0.55rem;
-    font-family: inherit;
-    font-size: 0.9rem;
-    line-height: 1.2;
-    cursor: pointer;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 15%, transparent);
-}
-
-.sleepTimerPluginChoice {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.48rem;
-    padding: 0.62rem 0.7rem;
-}
-
-.sleepTimerPluginChoice .material-icons {
-    font-size: 1.25rem;
-}
-
-.sleepTimerPluginPreset {
-    display: flex;
-    align-items: center;
-    justify-content: center !important;
-    padding: 0.62rem 0.35rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center !important;
-    white-space: nowrap;
-}
-
-.sleepTimerPluginCustomRow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem;
-}
-
-.sleepTimerPluginInputShell {
-    display: flex;
-    min-width: 0;
-    min-height: 3rem;
-    align-items: stretch;
-    overflow: hidden;
-    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-    border-radius: 0.55rem;
-    background: color-mix(in srgb, currentColor 6%, transparent);
-    box-shadow: none;
-    transition: border-color 120ms ease-out, background-color 120ms ease-out;
-}
-
-.sleepTimerPluginMinutes {
+.sleepTimerPluginSubmenu {
     width: 100%;
-    min-width: 0;
+    min-width: 15.5rem;
     box-sizing: border-box;
-    padding: 0.72rem 0.85rem;
-    border: 0 !important;
-    border-radius: 0 !important;
-    font-family: inherit;
-    font-size: max(1rem, 16px);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    color: inherit !important;
-    background: transparent !important;
-    outline: none !important;
-    box-shadow: none !important;
-    appearance: none;
-    -webkit-appearance: none;
-    touch-action: manipulation;
 }
 
-.sleepTimerPluginInputSuffix {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    padding: 0 0.9rem;
-    font-size: 0.9rem;
-    white-space: nowrap;
+.sleepTimerPluginSubmenuView[hidden],
+.sleepTimerPluginPickerView[hidden],
+.sleepTimerPluginCancelWrap[hidden] {
+    display: none !important;
 }
 
-.sleepTimerPluginInputShell:focus-within {
-    border-color: color-mix(in srgb, currentColor 52%, transparent);
-    background: color-mix(in srgb, currentColor 9%, transparent);
-    box-shadow: none;
+.sleepTimerPluginSubmenuDivider {
+    height: 1px;
+    margin: 0.2rem 0;
+    background: color-mix(in srgb, currentColor 11%, transparent);
 }
 
-.sleepTimerPluginStart {
-    min-width: 7rem;
-    padding: 0.7rem 0.9rem;
-    font-weight: 600;
-}
-
-.sleepTimerPluginCancel {
-    display: block;
-    width: 100%;
-    min-height: max(3rem, 44px) !important;
-    margin-top: 0.65rem !important;
-    padding: 0.55rem 1rem;
-    background: transparent !important;
-    box-shadow: none !important;
-    transition: background-color 140ms ease-out;
-}
-
-.sleepTimerPluginCancel:hover {
-    background: color-mix(in srgb, currentColor 8%, transparent) !important;
-}
-
-.sleepTimerPluginDialog button:disabled,
-.sleepTimerPluginDialog input:disabled {
+.sleepTimerPluginSubmenu button:disabled {
     cursor: wait;
     opacity: 0.52;
 }
 
-.sleepTimerPluginDialog button:focus-visible {
-    outline: 0.16rem solid currentColor;
-    outline-offset: 0.14rem;
+.sleepTimerPluginWheelWrap {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.35rem 0.75rem;
+    box-sizing: border-box;
 }
 
-#sleepTimerPluginMinutes:focus,
-#sleepTimerPluginMinutes:focus-visible {
+.sleepTimerPluginWheelWrap.is-minutes-only {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.sleepTimerPluginWheelBand {
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 50%;
+    height: 34px;
+    transform: translateY(-50%);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    pointer-events: none;
+}
+
+.sleepTimerPluginWheelCol {
+    position: relative;
+    height: 102px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+}
+
+.sleepTimerPluginWheelCol::-webkit-scrollbar {
+    display: none;
+}
+
+.sleepTimerPluginWheelCol:focus-visible {
+    outline: 0.14rem solid currentColor;
+    outline-offset: -0.14rem;
+    border-radius: 0.45rem;
+}
+
+.sleepTimerPluginWheelSpacer {
+    height: 34px;
+}
+
+.sleepTimerPluginWheelItem {
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    scroll-snap-align: center;
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.45;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity 110ms ease;
+}
+
+.sleepTimerPluginWheelItem.is-selected {
+    opacity: 1;
+    font-weight: 600;
+}
+
+.sleepTimerPluginPickerActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem 0.15rem;
+}
+
+.sleepTimerPluginPickerBtn {
+    min-height: 2.5rem;
+    margin: 0 !important;
+    padding: 0.45rem 0.75rem !important;
     border: 0 !important;
-    outline: none !important;
-    outline-offset: 0 !important;
+    border-radius: 0.45rem !important;
+    background: transparent !important;
     box-shadow: none !important;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.sleepTimerPluginPickerBtn:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent) !important;
+}
+
+.sleepTimerPluginPickerConfirm {
+    font-weight: 600;
 }
 
 .sleepTimerPluginToast {
@@ -394,132 +199,32 @@
     transform: translate(-50%, 0);
 }
 
-@media (max-width: 600px) {
-    .sleepTimerPluginOverlay {
-        align-items: flex-end;
-        padding: 0;
-    }
-
-    .sleepTimerPluginDialog {
-        width: 100%;
-        max-height: calc(100dvh - max(2.75rem, env(safe-area-inset-top)));
-        padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
-        border-radius: 1rem 1rem 0 0;
-        scroll-padding-block-end: calc(8rem + env(safe-area-inset-bottom));
-        animation-name: sleepTimerPluginSheetIn;
-    }
-
-    .sleepTimerPluginHeader {
-        padding-inline-start: 0.1rem;
-    }
-
-}
-
-@media (max-width: 340px) {
-    .sleepTimerPluginDialog {
-        padding-inline: 0.8rem;
-    }
-
-    .sleepTimerPluginDialog .sleepTimerPluginPreset {
-        font-size: 0.82rem;
-    }
-
-    .sleepTimerPluginStart {
-        min-width: 6.4rem;
-        padding-inline: 0.65rem;
-    }
-}
-
-@media (max-height: 650px) and (min-width: 601px) {
-    .sleepTimerPluginOverlay {
-        align-items: flex-start;
-        overflow-y: auto;
-    }
-
-    .sleepTimerPluginDialog {
-        max-height: none;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .sleepTimerPluginOverlay,
-    .sleepTimerPluginDialog,
-    .sleepTimerPluginStatusDot {
-        animation: none;
-    }
-
-    .sleepTimerPluginClose,
-    .sleepTimerPluginCancel,
+    .sleepTimerPluginWheelItem,
+    .sleepTimerPluginPickerBtn,
     .sleepTimerPluginToast {
         transition: none;
     }
 }
 
 @media (forced-colors: active) {
-    .sleepTimerPluginDialog,
-    .sleepTimerPluginStatus,
-    .sleepTimerPluginStatusBadge,
-    .sleepTimerPluginInputShell,
-    .sleepTimerPluginDialog button {
-        border: 1px solid CanvasText;
-        box-shadow: none;
+    .sleepTimerPluginWheelBand {
+        border: 1px solid Highlight;
+        background: transparent;
     }
 
-    .sleepTimerPluginInputShell:focus-within {
-        border-color: Highlight;
-    }
-
-    #sleepTimerPluginMinutes:focus,
-    #sleepTimerPluginMinutes:focus-visible {
-        outline: 2px solid Highlight !important;
-        outline-offset: -3px !important;
+    .sleepTimerPluginSubmenuDivider {
+        background: CanvasText;
     }
 }
 
 @supports not (color: color-mix(in srgb, black, white)) {
-    .sleepTimerPluginDialog,
-    .sleepTimerPluginStatus,
-    .sleepTimerPluginDialog .sleepTimerPluginChoice,
-    .sleepTimerPluginDialog .sleepTimerPluginPreset,
-    .sleepTimerPluginDialog .sleepTimerPluginStart {
-        box-shadow: inset 0 0 0 1px rgb(127 127 127 / 28%);
+    .sleepTimerPluginSubmenuDivider {
+        background: rgb(127 127 127 / 24%);
     }
 
-    .sleepTimerPluginStatus {
-        background: rgb(127 127 127 / 10%);
-    }
-
-    .sleepTimerPluginStatusBadge {
-        background: rgb(127 127 127 / 18%);
-    }
-}
-
-@keyframes sleepTimerPluginFadeIn {
-    from {
-        opacity: 0;
-    }
-}
-
-@keyframes sleepTimerPluginDialogIn {
-    from {
-        opacity: 0;
-        transform: translateY(0.7rem) scale(0.985);
-    }
-}
-
-@keyframes sleepTimerPluginSheetIn {
-    from {
-        opacity: 0;
-        transform: translateY(1.25rem);
-    }
-}
-
-@keyframes sleepTimerPluginPulse {
-    0%, 100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.35;
+    .sleepTimerPluginWheelBand,
+    .sleepTimerPluginPickerBtn:hover {
+        background: rgb(127 127 127 / 16%) !important;
     }
 }

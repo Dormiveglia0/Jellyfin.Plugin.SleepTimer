@@ -53,7 +53,7 @@ var embeddedStyles = ReadResource(
     pluginAssembly,
     "Jellyfin.Plugin.SleepTimer.Web.client.css");
 AssertContains(
-    "clientBuildVersion = '1.3.4.0'",
+    "clientBuildVersion = '1.3.5.0'",
     embeddedClient,
     "The packaged browser client must carry the release version.");
 AssertContains(
@@ -69,13 +69,17 @@ AssertContains(
     embeddedClient,
     "The packaged client must compact a short player-settings sheet.");
 AssertContains(
-    "justify-content: center !important;",
-    embeddedStyles,
-    "The packaged stylesheet must center preset labels.");
+    "openSubmenuInSheet",
+    embeddedClient,
+    "The packaged client must open the sleep timer in-place inside the native settings sheet.");
+AssertNotContains(
+    "sleepTimerPluginOverlay",
+    embeddedClient,
+    "The packaged client must not render a separate modal overlay dialog.");
 AssertContains(
-    "#sleepTimerPluginMinutes:focus",
+    "scroll-snap-type: y mandatory;",
     embeddedStyles,
-    "The packaged stylesheet must override theme focus artifacts.");
+    "The packaged stylesheet must provide the scroll-snap wheel time picker.");
 AssertContains(
     "sleepTimerPluginSettingsSheetCompact .actionSheetMenuItem",
     embeddedStyles,

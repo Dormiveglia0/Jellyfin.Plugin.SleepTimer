@@ -16,7 +16,7 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="PresetMinutes">快捷时间（分钟）</label>
                         <input id="PresetMinutes" name="PresetMinutes" type="text" is="emby-input" />
-                        <div class="fieldDescription">使用英文逗号分隔，最多显示 12 项。例如：15,30,45,60,90,120</div>
+                        <div class="fieldDescription">使用英文逗号分隔，最多显示 12 项。例如：15,30,60</div>
                     </div>
 
                     <div class="selectContainer">
@@ -36,7 +36,7 @@
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="AllowCustomDuration" name="AllowCustomDuration" type="checkbox" is="emby-checkbox" />
-                            <span>允许在播放器中输入自定义时间</span>
+                            <span>允许在播放器中选择自定义时间</span>
                         </label>
                     </div>
 
@@ -67,7 +67,7 @@
                 page.addEventListener('pageshow', function () {
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
-                        document.querySelector('#PresetMinutes').value = config.PresetMinutes || '15,30,45,60,90,120';
+                        document.querySelector('#PresetMinutes').value = config.PresetMinutes || '15,30,60';
                         document.querySelector('#DefaultAction').value = config.DefaultAction || 'Pause';
                         document.querySelector('#MaximumMinutes').value = config.MaximumMinutes || 720;
                         document.querySelector('#AllowCustomDuration').checked = config.AllowCustomDuration !== false;

@@ -13,7 +13,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public PluginConfiguration()
     {
-        PresetMinutes = "15,30,45,60,90,120";
+        PresetMinutes = "15,30,60";
         DefaultAction = SleepTimerAction.Pause;
         MaximumMinutes = 720;
         AllowCustomDuration = true;

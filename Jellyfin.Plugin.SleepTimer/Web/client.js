@@ -10,30 +10,29 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.4.0';
+    const clientBuildVersion = '1.3.5.0';
 
     const copy = {
         zh: {
             title: '定时关闭',
             menuInactive: '未设置',
             menuHint: '暂停播放或退出视频',
-            active: '剩余 {time}',
             activeMeta: '时间结束时 · {action}',
-            activeTitle: '定时关闭：剩余 {time}',
-            statusRunning: '运行中',
             statusPaused: '已暂停',
             pause: '暂停播放',
             stop: '退出视频',
-            actionLabel: '时间结束时',
-            presets: '选择时长',
+            actionLabel: '到时操作',
             custom: '自定义',
-            minutes: '分钟',
-            start: '开始计时',
-            cancel: '取消定时',
-            close: '关闭',
+            back: '返回',
+            confirm: '确定',
+            cancel: '关闭定时',
+            hoursUnit: '小时',
+            minutesUnit: '分钟',
+            hoursLabel: '小时',
+            minutesLabel: '分钟',
             started: '已设置 {minutes} 分钟后{action}',
             cancelled: '定时关闭已取消',
-            invalid: '请输入 1 到 {max} 之间的分钟数',
+            invalid: '请选择 1 到 {max} 分钟之间的时长',
             error: '操作失败，请检查 Jellyfin 服务器日志',
             minutePreset: '{value} 分钟'
         },
@@ -41,23 +40,22 @@
             title: 'Sleep Timer',
             menuInactive: 'Not set',
             menuHint: 'Pause playback or exit the video',
-            active: '{time} remaining',
             activeMeta: 'When time ends · {action}',
-            activeTitle: 'Sleep timer: {time} remaining',
-            statusRunning: 'Active',
             statusPaused: 'Paused',
             pause: 'Pause playback',
             stop: 'Exit video',
-            actionLabel: 'When time is up',
-            presets: 'Choose a duration',
+            actionLabel: 'When time ends',
             custom: 'Custom',
-            minutes: 'minutes',
-            start: 'Start timer',
-            cancel: 'Cancel timer',
-            close: 'Close',
+            back: 'Back',
+            confirm: 'Confirm',
+            cancel: 'Turn off timer',
+            hoursUnit: 'hr',
+            minutesUnit: 'min',
+            hoursLabel: 'Hours',
+            minutesLabel: 'Minutes',
             started: 'Timer set for {minutes} minutes: {action}',
             cancelled: 'Sleep timer cancelled',
-            invalid: 'Enter a value between 1 and {max} minutes',
+            invalid: 'Choose a duration between 1 and {max} minutes',
             error: 'The operation failed. Check the Jellyfin server log.',
             minutePreset: '{value} min'
         }
@@ -70,24 +68,24 @@
 
     const state = {
         options: {
-            presetMinutes: [15, 30, 45, 60, 90, 120],
+            presetMinutes: [15, 30, 60],
             defaultAction: 'pause',
             maximumMinutes: 720,
             allowCustomDuration: true
         },
         status: { isActive: false },
         selectedAction: 'pause',
-        dialog: null,
+        submenu: null,
         busy: false,
         observer: null,
         ensureQueued: false,
         settingsOpenedAt: 0,
         settingsButton: null,
-        pendingDialogOpen: false,
         expectedActionSheetCloseUntil: 0
     };
 
     const actionSheetDismissedMessage = 'ActionSheet closed without resolving';
+    const wheelItemHeight = 34;
 
     function text(key, values) {
         let result = messages[key] || key;
@@ -249,7 +247,7 @@
         }
 
         renderMenuEntries();
-        renderDialogStatus();
+        renderSubmenuStatus();
     }
 
     async function startTimer(minutes) {
@@ -266,7 +264,7 @@
         }
 
         state.busy = true;
-        updateDialogBusyState();
+        updateSubmenuBusyState();
 
         try {
             const result = await apiRequest('timer', 'POST', {
@@ -277,7 +275,7 @@
 
             state.status = useCurrentPlaybackState(normalizeStatus(result));
             renderMenuEntries();
-            closeDialog();
+            closeActiveActionSheet();
             showToast(text('started', {
                 minutes: duration,
                 action: actionLabel(state.selectedAction)
@@ -287,7 +285,7 @@
             showToast(text('error'), true);
         } finally {
             state.busy = false;
-            updateDialogBusyState();
+            updateSubmenuBusyState();
         }
     }
 
@@ -297,20 +295,20 @@
         }
 
         state.busy = true;
-        updateDialogBusyState();
+        updateSubmenuBusyState();
 
         try {
             await apiRequest('cancel', 'POST', null, { deviceId: deviceId() });
             state.status = { isActive: false };
             renderMenuEntries();
-            closeDialog();
+            closeActiveActionSheet();
             showToast(text('cancelled'));
         } catch (error) {
             console.error('[Sleep Timer] Could not cancel timer:', error);
             showToast(text('error'), true);
         } finally {
             state.busy = false;
-            updateDialogBusyState();
+            updateSubmenuBusyState();
         }
     }
 
@@ -376,11 +374,15 @@
 
         sheet.classList.remove('sleepTimerPluginSettingsSheetCompact');
         sheet.style.removeProperty('--sleep-timer-settings-row-height');
+        if (sheet.classList.contains('sleepTimerPluginSubmenuActive')) {
+            return;
+        }
         if (scroller.scrollHeight <= scroller.clientHeight + 0.5) {
             return;
         }
 
-        const rows = Array.from(scroller.querySelectorAll('.actionSheetMenuItem'));
+        const rows = Array.from(scroller.querySelectorAll('.actionSheetMenuItem'))
+            .filter(function (row) { return !row.hidden; });
         if (!rows.length) {
             return;
         }
@@ -460,9 +462,40 @@
         });
     }
 
+    function createNativeRowButton(label, asideText, inheritedClasses, onClick) {
+        const button = document.createElement('button');
+        button.setAttribute('type', 'button');
+        button.className =
+            'listItem listItem-button actionSheetMenuItem ' +
+            'sleepTimerPluginSubmenuItem emby-button';
+        (inheritedClasses || []).forEach(function (className) {
+            button.classList.add(className);
+        });
+        button.innerHTML = [
+            '<div class="listItemBody actionsheetListItemBody">',
+            '  <div class="listItemBodyText actionSheetItemText"></div>',
+            '</div>',
+            '<div class="listItemAside actionSheetItemAsideText sleepTimerPluginMenuAside"></div>'
+        ].join('');
+        button.querySelector('.actionSheetItemText').textContent = label;
+        const aside = button.querySelector('.sleepTimerPluginMenuAside');
+        aside.textContent = asideText || '';
+        aside.hidden = !asideText;
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!state.busy && typeof onClick === 'function') {
+                onClick(event);
+            }
+        });
+        return button;
+    }
+
     function createMenuEntry(sheet) {
         const scroller = sheet.querySelector('.actionSheetScroller');
-        if (!scroller || sheet.querySelector('.sleepTimerPluginMenuItem')) {
+        if (!scroller ||
+            sheet.querySelector('.sleepTimerPluginMenuItem') ||
+            sheet.querySelector('.sleepTimerPluginSubmenu')) {
             return false;
         }
 
@@ -477,7 +510,7 @@
 
         const button = document.createElement('button');
         button.setAttribute('type', 'button');
-        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-haspopup', 'menu');
         button.className =
             'listItem listItem-button actionSheetMenuItem ' +
             'sleepTimerPluginMenuItem emby-button';
@@ -487,13 +520,6 @@
             '</div>',
             '<div class="listItemAside actionSheetItemAsideText sleepTimerPluginMenuAside"></div>'
         ].join('');
-        button.addEventListener('click', function (event) {
-            // Keep Jellyfin's exact row styling, but stop its delegated click
-            // handler so an unknown item id is never sent to the player menu.
-            event.preventDefault();
-            event.stopPropagation();
-            openDialogFromSettings(button);
-        });
 
         const qualityItem = scroller.querySelector(
             '.actionSheetMenuItem[data-id="quality"]');
@@ -501,12 +527,22 @@
             '.actionSheetMenuItem[data-id="stats"]');
         const referenceItem = qualityItem || statsItem ||
             scroller.querySelector('.actionSheetMenuItem');
-        ['listItem-border', 'listItem-focusscale', 'actionsheet-xlargeFont']
-            .forEach(function (className) {
-                if (referenceItem?.classList.contains(className)) {
-                    button.classList.add(className);
-                }
+        const inheritedClasses = ['listItem-border', 'listItem-focusscale', 'actionsheet-xlargeFont']
+            .filter(function (className) {
+                return Boolean(referenceItem?.classList.contains(className));
             });
+        inheritedClasses.forEach(function (className) {
+            button.classList.add(className);
+        });
+
+        button.addEventListener('click', function (event) {
+            // Keep Jellyfin's exact row styling, but stop its delegated click
+            // handler so an unknown item id is never sent to the player menu.
+            event.preventDefault();
+            event.stopPropagation();
+            openSubmenuInSheet(sheet, inheritedClasses);
+        });
+
         if (qualityItem) {
             qualityItem.insertAdjacentElement('afterend', button);
         } else if (statsItem) {
@@ -587,109 +623,382 @@
             sheet.getClientRects().length > 0;
     }
 
-    function openDialogFromSettings(button) {
-        if (state.pendingDialogOpen) {
+    function cleanupSubmenuState() {
+        if (!state.submenu) {
             return;
         }
 
-        const sheet = button.closest('.actionSheet');
-        const returnFocus = state.settingsButton instanceof HTMLElement &&
-            document.contains(state.settingsButton)
-            ? state.settingsButton
-            : null;
+        const current = state.submenu;
+        state.submenu = null;
+        if (current.sheet && current.onSheetClose) {
+            current.sheet.removeEventListener('close', current.onSheetClose);
+        }
+        if (current.sheet && current.sheet.isConnected) {
+            current.sheet.classList.remove('sleepTimerPluginSubmenuActive');
+        }
+        if (current.container && current.container.isConnected) {
+            current.container.remove();
+        }
+        (current.hiddenItems || []).forEach(function (item) {
+            if (item && item.isConnected) {
+                item.hidden = false;
+            }
+        });
+    }
+
+    function closeActiveActionSheet() {
+        const sheet = state.submenu?.sheet ||
+            Array.from(document.querySelectorAll('.actionSheet')).find(actionSheetIsVisible);
+        cleanupSubmenuState();
         if (!actionSheetIsVisible(sheet)) {
-            showDialog(returnFocus);
             return;
         }
 
-        state.pendingDialogOpen = true;
         state.expectedActionSheetCloseUntil = Date.now() + 4000;
-        let completed = false;
-        let fallbackTimerId = null;
-        let closeCheckFrameId = null;
-        const sheetWasInert = sheet.hasAttribute('inert');
-
-        const activeElement = document.activeElement;
-        if (sheet.contains(activeElement) && typeof activeElement.blur === 'function') {
-            activeElement.blur();
-        }
-        sheet.setAttribute('inert', '');
-
-        const restoreSheetInteractivity = function () {
-            if (!sheetWasInert && sheet.isConnected) {
-                sheet.removeAttribute('inert');
-            }
-        };
-        const cleanup = function () {
-            if (fallbackTimerId) {
-                window.clearTimeout(fallbackTimerId);
-                fallbackTimerId = null;
-            }
-            if (closeCheckFrameId) {
-                window.cancelAnimationFrame(closeCheckFrameId);
-                closeCheckFrameId = null;
-            }
-            sheet.removeEventListener('close', openAfterClose);
-        };
-        const failToOpen = function () {
-            if (completed) {
-                return;
-            }
-
-            completed = true;
-            state.pendingDialogOpen = false;
-            state.expectedActionSheetCloseUntil = 0;
-            cleanup();
-            restoreSheetInteractivity();
-            console.warn('[Sleep Timer] Player settings menu did not close in time.');
-            showToast(text('error'), true);
-        };
-        const revealDialog = function () {
-            if (completed || actionSheetIsVisible(sheet)) {
-                return;
-            }
-
-            completed = true;
-            state.pendingDialogOpen = false;
-            cleanup();
-            restoreSheetInteractivity();
-            window.requestAnimationFrame(function () {
-                const hasOpenSheet = Array.from(document.querySelectorAll('.actionSheet'))
-                    .some(actionSheetIsVisible);
-                if (hasOpenSheet) {
-                    state.expectedActionSheetCloseUntil = 0;
-                    console.warn('[Sleep Timer] Another action sheet is still open.');
-                    showToast(text('error'), true);
-                    return;
-                }
-
-                showDialog(returnFocus);
-            });
-        };
-        const openAfterClose = function () {
-            revealDialog();
-        };
-        const checkForClose = function () {
-            if (completed) {
-                return;
-            }
-            if (!actionSheetIsVisible(sheet)) {
-                revealDialog();
-                return;
-            }
-
-            closeCheckFrameId = window.requestAnimationFrame(checkForClose);
-        };
-
-        sheet.addEventListener('close', openAfterClose, { once: true });
-        fallbackTimerId = window.setTimeout(failToOpen, 1800);
-        closeCheckFrameId = window.requestAnimationFrame(checkForClose);
         try {
             window.history.back();
         } catch (error) {
             console.warn('[Sleep Timer] Could not close player settings:', error);
-            failToOpen();
         }
+    }
+
+    function createWheelColumn(count, unit, ariaLabel, getValue, setValue) {
+        const column = document.createElement('div');
+        column.className = 'sleepTimerPluginWheelCol';
+        column.setAttribute('role', 'listbox');
+        column.setAttribute('aria-label', ariaLabel);
+        column.setAttribute('tabindex', '0');
+
+        const topSpacer = document.createElement('div');
+        topSpacer.className = 'sleepTimerPluginWheelSpacer';
+        column.appendChild(topSpacer);
+
+        const items = [];
+        for (let index = 0; index < count; index += 1) {
+            const item = document.createElement('div');
+            item.className = 'sleepTimerPluginWheelItem';
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', 'false');
+            item.dataset.value = String(index);
+            item.textContent = index + ' ' + unit;
+            item.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                setValue(index);
+                column.scrollTo({ top: index * wheelItemHeight, behavior: 'smooth' });
+                syncSelection();
+            });
+            column.appendChild(item);
+            items.push(item);
+        }
+
+        const bottomSpacer = document.createElement('div');
+        bottomSpacer.className = 'sleepTimerPluginWheelSpacer';
+        column.appendChild(bottomSpacer);
+
+        function syncSelection() {
+            const selected = getValue();
+            items.forEach(function (item, index) {
+                const isSelected = index === selected;
+                item.classList.toggle('is-selected', isSelected);
+                item.setAttribute('aria-selected', String(isSelected));
+            });
+        }
+
+        let snapTimerId = null;
+        column.addEventListener('scroll', function () {
+            if (snapTimerId) {
+                window.clearTimeout(snapTimerId);
+            }
+            const index = Math.max(
+                0,
+                Math.min(count - 1, Math.round(column.scrollTop / wheelItemHeight)));
+            setValue(index);
+            syncSelection();
+            snapTimerId = window.setTimeout(function () {
+                column.scrollTo({ top: index * wheelItemHeight, behavior: 'smooth' });
+            }, 90);
+        }, { passive: true });
+
+        column.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            const delta = event.key === 'ArrowDown' ? 1 : -1;
+            const next = Math.max(0, Math.min(count - 1, getValue() + delta));
+            setValue(next);
+            column.scrollTo({ top: next * wheelItemHeight, behavior: 'smooth' });
+            syncSelection();
+        });
+
+        return {
+            element: column,
+            jumpTo: function (value) {
+                const clamped = Math.max(0, Math.min(count - 1, value));
+                setValue(clamped);
+                column.scrollTop = clamped * wheelItemHeight;
+                syncSelection();
+            }
+        };
+    }
+
+    function openSubmenuInSheet(sheet, inheritedClasses) {
+        const scroller = sheet?.querySelector('.actionSheetScroller');
+        if (!scroller) {
+            return;
+        }
+
+        cleanupSubmenuState();
+
+        const rectBeforeSwitch = sheet.getBoundingClientRect();
+        const previousLayout = {
+            right: rectBeforeSwitch.right,
+            bottom: rectBeforeSwitch.bottom,
+            inlineLeft: sheet.style.left,
+            inlineTop: sheet.style.top
+        };
+
+        const hiddenItems = [];
+        Array.from(scroller.children).forEach(function (child) {
+            if (!child.hidden) {
+                child.hidden = true;
+                hiddenItems.push(child);
+            }
+        });
+
+        sheet.classList.add('sleepTimerPluginSubmenuActive');
+
+        const container = document.createElement('div');
+        container.className = 'sleepTimerPluginSubmenu';
+        container.addEventListener('click', function (event) {
+            event.stopPropagation();
+        });
+
+        // View 1: Sleep Timer submenu (no title, native rows)
+        const menuView = document.createElement('div');
+        menuView.className = 'sleepTimerPluginSubmenuView';
+
+        const cancelWrap = document.createElement('div');
+        cancelWrap.className = 'sleepTimerPluginCancelWrap';
+        cancelWrap.hidden = true;
+        const cancelRow = createNativeRowButton(
+            text('cancel'),
+            '',
+            inheritedClasses,
+            cancelTimer);
+        cancelRow.classList.add('sleepTimerPluginCancelRow');
+        cancelRow.querySelector('.actionSheetItemText').classList.add('buttonActive');
+        cancelWrap.appendChild(cancelRow);
+        const cancelDivider = document.createElement('div');
+        cancelDivider.className = 'sleepTimerPluginSubmenuDivider';
+        cancelWrap.appendChild(cancelDivider);
+        menuView.appendChild(cancelWrap);
+
+        state.options.presetMinutes.forEach(function (minutes) {
+            const presetRow = createNativeRowButton(
+                formatPreset(minutes),
+                '',
+                inheritedClasses,
+                function () {
+                    startTimer(minutes);
+                });
+            presetRow.classList.add('sleepTimerPluginPresetRow');
+            menuView.appendChild(presetRow);
+        });
+
+        let pickerView = null;
+        let hourControl = null;
+        let minuteControl = null;
+        const initialTotal = Math.min(45, state.options.maximumMinutes);
+        let selectedHours = Math.floor(initialTotal / 60);
+        let selectedMinutes = initialTotal % 60;
+
+        function switchSubmenuView(mode) {
+            menuView.hidden = mode !== 'menu';
+            if (pickerView) {
+                pickerView.hidden = mode !== 'picker';
+            }
+            if (mode === 'picker' && hourControl && minuteControl) {
+                window.requestAnimationFrame(function () {
+                    hourControl.jumpTo(selectedHours);
+                    minuteControl.jumpTo(selectedMinutes);
+                });
+            }
+            fitSettingsSheetAfterInsertion(sheet, null);
+        }
+
+        if (state.options.allowCustomDuration) {
+            const customRow = createNativeRowButton(
+                text('custom'),
+                '\u203A',
+                inheritedClasses,
+                function () {
+                    switchSubmenuView('picker');
+                });
+            customRow.classList.add('sleepTimerPluginCustomTrigger');
+            menuView.appendChild(customRow);
+
+            // View 2: Custom wheel time picker (in-place, no manual typing)
+            pickerView = document.createElement('div');
+            pickerView.className = 'sleepTimerPluginPickerView';
+            pickerView.hidden = true;
+
+            const maxMinutes = state.options.maximumMinutes;
+            const maxHours = Math.floor(maxMinutes / 60);
+            const minuteCount = maxHours > 0 ? 60 : Math.min(60, maxMinutes + 1);
+
+            const wheelWrap = document.createElement('div');
+            wheelWrap.className = 'sleepTimerPluginWheelWrap';
+            if (maxHours === 0) {
+                wheelWrap.classList.add('is-minutes-only');
+            }
+
+            const band = document.createElement('div');
+            band.className = 'sleepTimerPluginWheelBand';
+            band.setAttribute('aria-hidden', 'true');
+            wheelWrap.appendChild(band);
+
+            if (maxHours > 0) {
+                hourControl = createWheelColumn(
+                    maxHours + 1,
+                    text('hoursUnit'),
+                    text('hoursLabel'),
+                    function () { return selectedHours; },
+                    function (value) { selectedHours = value; });
+                wheelWrap.appendChild(hourControl.element);
+            }
+
+            minuteControl = createWheelColumn(
+                minuteCount,
+                text('minutesUnit'),
+                text('minutesLabel'),
+                function () { return selectedMinutes; },
+                function (value) { selectedMinutes = value; });
+            wheelWrap.appendChild(minuteControl.element);
+            pickerView.appendChild(wheelWrap);
+
+            const pickerDivider = document.createElement('div');
+            pickerDivider.className = 'sleepTimerPluginSubmenuDivider';
+            pickerView.appendChild(pickerDivider);
+
+            const pickerActions = document.createElement('div');
+            pickerActions.className = 'sleepTimerPluginPickerActions';
+
+            const backButton = document.createElement('button');
+            backButton.type = 'button';
+            backButton.className = 'sleepTimerPluginPickerBtn emby-button secondaryText';
+            backButton.textContent = text('back');
+            backButton.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                switchSubmenuView('menu');
+            });
+
+            const confirmButton = document.createElement('button');
+            confirmButton.type = 'button';
+            confirmButton.className = 'sleepTimerPluginPickerBtn sleepTimerPluginPickerConfirm emby-button buttonActive';
+            confirmButton.textContent = text('confirm');
+            confirmButton.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                const totalMinutes = selectedHours * 60 + selectedMinutes;
+                startTimer(totalMinutes);
+            });
+
+            pickerActions.appendChild(backButton);
+            pickerActions.appendChild(confirmButton);
+            pickerView.appendChild(pickerActions);
+        }
+
+        const actionDivider = document.createElement('div');
+        actionDivider.className = 'sleepTimerPluginSubmenuDivider';
+        menuView.appendChild(actionDivider);
+
+        const actionRow = createNativeRowButton(
+            text('actionLabel'),
+            actionLabel(state.selectedAction),
+            inheritedClasses,
+            function () {
+                state.selectedAction = state.selectedAction === 'stop' ? 'pause' : 'stop';
+                renderSubmenuStatus();
+            });
+        actionRow.classList.add('sleepTimerPluginActionRow');
+        actionRow.querySelector('.actionSheetItemText').classList.add('secondaryText');
+        menuView.appendChild(actionRow);
+
+        container.appendChild(menuView);
+        if (pickerView) {
+            container.appendChild(pickerView);
+        }
+        scroller.appendChild(container);
+
+        const onSheetClose = function () {
+            cleanupSubmenuState();
+        };
+        sheet.addEventListener('close', onSheetClose, { once: true });
+
+        state.submenu = {
+            sheet: sheet,
+            container: container,
+            hiddenItems: hiddenItems,
+            cancelWrap: cancelWrap,
+            cancelRow: cancelRow,
+            actionRow: actionRow,
+            onSheetClose: onSheetClose
+        };
+
+        renderSubmenuStatus();
+        updateSubmenuBusyState();
+        fitSettingsSheetAfterInsertion(sheet, previousLayout);
+
+        loadStatus().catch(function (error) {
+            console.warn('[Sleep Timer] Could not refresh status for submenu:', error);
+        });
+    }
+
+    function renderSubmenuStatus() {
+        if (!state.submenu) {
+            return;
+        }
+
+        if (!state.submenu.sheet?.isConnected || !state.submenu.container?.isConnected) {
+            cleanupSubmenuState();
+            return;
+        }
+
+        const seconds = remainingSeconds();
+        const active = state.status.isActive && seconds > 0;
+        const paused = active && Boolean(state.status.isPaused);
+        state.submenu.cancelWrap.hidden = !active;
+        if (active) {
+            const aside = state.submenu.cancelRow.querySelector('.sleepTimerPluginMenuAside');
+            const label = paused
+                ? formatRemaining(seconds) + ' · ' + text('statusPaused')
+                : formatRemaining(seconds);
+            aside.hidden = false;
+            aside.classList.toggle('buttonActive', !paused);
+            if (aside.textContent !== label) {
+                aside.textContent = label;
+            }
+        }
+
+        const actionAside = state.submenu.actionRow.querySelector('.sleepTimerPluginMenuAside');
+        const nextActionText = actionLabel(state.selectedAction);
+        if (actionAside.textContent !== nextActionText) {
+            actionAside.textContent = nextActionText;
+        }
+    }
+
+    function updateSubmenuBusyState() {
+        if (!state.submenu?.container) {
+            return;
+        }
+
+        state.submenu.container.querySelectorAll('button').forEach(function (button) {
+            button.disabled = state.busy;
+        });
     }
 
     function markPlayerSettingsOpen(event) {
@@ -706,260 +1015,6 @@
         window.setTimeout(scheduleEnsureSettingsMenuEntries, 120);
     }
 
-    function showDialog(returnFocus) {
-        closeDialog();
-
-        const previousFocus = returnFocus instanceof HTMLElement
-            ? returnFocus
-            : document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-        const overlay = document.createElement('div');
-        overlay.className = 'sleepTimerPluginOverlay';
-        overlay.innerHTML = [
-            '<section class="sleepTimerPluginDialog dialog" role="dialog" aria-modal="true" aria-labelledby="sleepTimerPluginTitle" tabindex="-1">',
-            '  <header class="sleepTimerPluginHeader">',
-            '    <div class="sleepTimerPluginTitleGroup">',
-            '      <span class="material-icons sleepTimerPluginTitleIcon" aria-hidden="true">timer</span>',
-            '      <h2 id="sleepTimerPluginTitle">' + text('title') + '</h2>',
-            '    </div>',
-            '    <button type="button" class="sleepTimerPluginClose paper-icon-button-light" aria-label="' + text('close') + '">',
-            '      <span class="material-icons" aria-hidden="true">close</span>',
-            '    </button>',
-            '  </header>',
-            '  <div class="sleepTimerPluginStatus" aria-live="polite" hidden>',
-            '    <div class="sleepTimerPluginStatusRow">',
-            '      <div class="sleepTimerPluginStatusTime"></div>',
-            '      <span class="sleepTimerPluginStatusBadge">',
-            '        <span class="sleepTimerPluginStatusDot" aria-hidden="true"></span>',
-            '        <span class="sleepTimerPluginStatusBadgeText"></span>',
-            '      </span>',
-            '    </div>',
-            '    <div class="sleepTimerPluginStatusMeta secondaryText"></div>',
-            '  </div>',
-            '  <div class="sleepTimerPluginSection">',
-            '    <div class="sleepTimerPluginLabel">' + text('actionLabel') + '</div>',
-            '    <div class="sleepTimerPluginActions" role="group" aria-label="' + text('actionLabel') + '">',
-            '      <button type="button" class="sleepTimerPluginChoice emby-button raised" data-action="pause"><span class="material-icons" aria-hidden="true">pause</span><span>' + text('pause') + '</span></button>',
-            '      <button type="button" class="sleepTimerPluginChoice emby-button raised" data-action="stop"><span class="material-icons" aria-hidden="true">stop</span><span>' + text('stop') + '</span></button>',
-            '    </div>',
-            '  </div>',
-            '  <div class="sleepTimerPluginSection">',
-            '    <div class="sleepTimerPluginLabel">' + text('presets') + '</div>',
-            '    <div class="sleepTimerPluginPresets"></div>',
-            '  </div>',
-            '  <div class="sleepTimerPluginCustom"></div>',
-            '  <button type="button" class="sleepTimerPluginCancel emby-button button-flat secondaryText">' + text('cancel') + '</button>',
-            '</section>'
-        ].join('');
-
-        document.body.appendChild(overlay);
-
-        const closeButton = overlay.querySelector('.sleepTimerPluginClose');
-        closeButton.addEventListener('click', closeDialog);
-        overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) {
-                closeDialog();
-            }
-        });
-
-        const actionButtons = Array.from(overlay.querySelectorAll('[data-action]'));
-        actionButtons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                state.selectedAction = button.dataset.action === 'stop' ? 'stop' : 'pause';
-                renderActionButtons();
-            });
-        });
-
-        const presetsContainer = overlay.querySelector('.sleepTimerPluginPresets');
-        state.options.presetMinutes.forEach(function (minutes) {
-            const preset = document.createElement('button');
-            preset.type = 'button';
-            preset.className = 'sleepTimerPluginPreset emby-button raised';
-            preset.textContent = formatPreset(minutes);
-            preset.addEventListener('click', function () {
-                startTimer(minutes);
-            });
-            presetsContainer.appendChild(preset);
-        });
-
-        const customContainer = overlay.querySelector('.sleepTimerPluginCustom');
-        if (state.options.allowCustomDuration) {
-            const maximumLength = String(state.options.maximumMinutes).length;
-            const initialMinutes = Math.min(30, state.options.maximumMinutes);
-            customContainer.innerHTML = [
-                '<label class="sleepTimerPluginLabel" id="sleepTimerPluginCustomLabel" for="sleepTimerPluginMinutes">' + text('custom') + '</label>',
-                '<div class="sleepTimerPluginCustomRow">',
-                '  <div class="sleepTimerPluginInputShell">',
-                '    <input id="sleepTimerPluginMinutes" class="sleepTimerPluginMinutes emby-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="' + maximumLength + '" value="' + initialMinutes + '" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" aria-describedby="sleepTimerPluginMinutesUnit">',
-                '    <span id="sleepTimerPluginMinutesUnit" class="sleepTimerPluginInputSuffix secondaryText">' + text('minutes') + '</span>',
-                '  </div>',
-                '  <button type="button" class="sleepTimerPluginStart emby-button raised button-submit">' + text('start') + '</button>',
-                '</div>',
-            ].join('');
-
-            customContainer.querySelector('.sleepTimerPluginStart').addEventListener('click', function () {
-                startTimer(Number(customContainer.querySelector('.sleepTimerPluginMinutes').value));
-            });
-            const minutesInput = customContainer.querySelector('.sleepTimerPluginMinutes');
-            minutesInput.addEventListener('input', function (event) {
-                if (event.isComposing) {
-                    return;
-                }
-
-                const digits = event.target.value.replace(/\D/g, '').slice(0, maximumLength);
-                if (event.target.value !== digits) {
-                    event.target.value = digits;
-                }
-            });
-            minutesInput.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    startTimer(Number(event.target.value));
-                }
-            });
-        }
-
-        const dialog = overlay.querySelector('.sleepTimerPluginDialog');
-        overlay.querySelector('.sleepTimerPluginCancel').addEventListener('click', cancelTimer);
-
-        const keyHandler = function (event) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                closeDialog();
-                return;
-            }
-
-            if (event.key !== 'Tab') {
-                return;
-            }
-
-            const focusable = Array.from(
-                overlay.querySelectorAll('button:not(:disabled):not([hidden]), input:not(:disabled)'))
-                .filter(function (element) {
-                    return element.getClientRects().length > 0;
-                });
-            if (!focusable.length) {
-                return;
-            }
-
-            const first = focusable[0];
-            const last = focusable[focusable.length - 1];
-            if (event.shiftKey &&
-                (document.activeElement === first || document.activeElement === dialog)) {
-                event.preventDefault();
-                last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-            }
-        };
-        const focusInHandler = function (event) {
-            if (state.dialog?.overlay === overlay && !overlay.contains(event.target)) {
-                event.stopPropagation();
-                dialog.focus({ preventScroll: true });
-            }
-        };
-        document.addEventListener('keydown', keyHandler);
-        document.addEventListener('focusin', focusInHandler, true);
-        state.dialog = {
-            overlay: overlay,
-            keyHandler: keyHandler,
-            focusInHandler: focusInHandler,
-            previousFocus: previousFocus
-        };
-
-        renderActionButtons();
-        renderDialogStatus();
-        updateDialogBusyState();
-        dialog.focus({ preventScroll: true });
-
-        loadStatus().catch(function (error) {
-            console.warn('[Sleep Timer] Could not refresh status for dialog:', error);
-        });
-    }
-
-    function closeDialog() {
-        if (!state.dialog) {
-            return;
-        }
-
-        const previousFocus = state.dialog.previousFocus;
-        document.removeEventListener('keydown', state.dialog.keyHandler);
-        document.removeEventListener('focusin', state.dialog.focusInHandler, true);
-        state.dialog.overlay.remove();
-        state.dialog = null;
-        if (previousFocus && document.contains(previousFocus)) {
-            previousFocus.focus({ preventScroll: true });
-        }
-    }
-
-    function renderActionButtons() {
-        if (!state.dialog) {
-            return;
-        }
-
-        state.dialog.overlay.querySelectorAll('[data-action]').forEach(function (button) {
-            const selected = button.dataset.action === state.selectedAction;
-            button.classList.toggle('is-selected', selected);
-            button.classList.toggle('button-submit', selected);
-            button.setAttribute('aria-pressed', String(selected));
-        });
-    }
-
-    function renderDialogStatus() {
-        if (!state.dialog) {
-            return;
-        }
-
-        const status = state.dialog.overlay.querySelector('.sleepTimerPluginStatus');
-        const statusTime = status.querySelector('.sleepTimerPluginStatusTime');
-        const statusBadge = status.querySelector('.sleepTimerPluginStatusBadge');
-        const statusBadgeText = status.querySelector('.sleepTimerPluginStatusBadgeText');
-        const statusMeta = status.querySelector('.sleepTimerPluginStatusMeta');
-        const cancel = state.dialog.overlay.querySelector('.sleepTimerPluginCancel');
-        if (state.status.isActive) {
-            const paused = Boolean(state.status.isPaused);
-            status.hidden = false;
-            status.classList.add('is-active');
-            status.classList.toggle('is-paused', paused);
-            statusTime.classList.toggle('buttonActive', !paused);
-            statusTime.textContent = text('active', {
-                time: formatRemaining(remainingSeconds())
-            });
-            statusBadge.classList.toggle('is-paused', paused);
-            statusBadge.classList.toggle('buttonActive', !paused);
-            statusBadgeText.textContent = paused
-                ? text('statusPaused')
-                : text('statusRunning');
-            statusMeta.hidden = false;
-            statusMeta.textContent = text('activeMeta', {
-                action: actionLabel(state.status.action)
-            });
-            cancel.hidden = false;
-        } else {
-            status.hidden = true;
-            status.classList.remove('is-active', 'is-paused');
-            statusTime.classList.remove('buttonActive');
-            statusTime.textContent = '';
-            statusBadge.classList.remove('is-paused', 'buttonActive');
-            statusBadgeText.textContent = '';
-            statusMeta.hidden = true;
-            statusMeta.textContent = '';
-            cancel.hidden = true;
-        }
-    }
-
-    function updateDialogBusyState() {
-        if (!state.dialog) {
-            return;
-        }
-
-        state.dialog.overlay.querySelectorAll('button, input').forEach(function (element) {
-            element.disabled = state.busy;
-        });
-    }
-
     function handlePlaybackStateChange(event) {
         const video = event.target instanceof HTMLMediaElement
             ? event.target
@@ -972,13 +1027,13 @@
         state.status.synchronizedAt = Date.now();
         state.status.isPaused = video.paused || video.ended;
         renderMenuEntries();
-        renderDialogStatus();
+        renderSubmenuStatus();
     }
 
     function tick() {
         renderMenuEntries();
-        if (state.status.isActive) {
-            renderDialogStatus();
+        if (state.submenu) {
+            renderSubmenuStatus();
         }
     }
 
@@ -1038,7 +1093,16 @@
 
             window.JellyfinSleepTimer = {
                 version: clientVersion(),
-                open: showDialog,
+                open: function () {
+                    const sheet = Array.from(document.querySelectorAll('.actionSheet'))
+                        .find(actionSheetIsVisible);
+                    if (sheet) {
+                        openSubmenuInSheet(sheet, []);
+                    } else if (state.settingsButton instanceof HTMLElement &&
+                        document.contains(state.settingsButton)) {
+                        state.settingsButton.click();
+                    }
+                },
                 refresh: loadStatus,
                 cancel: cancelTimer,
                 diagnostics: function () {
@@ -1047,6 +1111,7 @@
                         apiReady: apiClientReady(),
                         menuEntries: document.querySelectorAll(
                             '.sleepTimerPluginMenuItem').length,
+                        submenuOpen: Boolean(state.submenu),
                         status: state.status
                     };
                 }
