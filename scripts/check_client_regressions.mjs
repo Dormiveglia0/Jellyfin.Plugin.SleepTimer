@@ -126,14 +126,18 @@ assert.doesNotMatch(client, /<h2\b/,
     'The in-place submenu must not render a dialog title header.');
 assert.doesNotMatch(client, /<input\b/,
     'Custom duration must use the wheel time picker instead of manual text input.');
-assert.match(client, /sleepTimerPluginActionRow/,
-    'The submenu must provide the expiry action toggle row (pause / stop).');
+assert.match(client, /sleepTimerPluginActionSegment/,
+    'The submenu must provide a clear segmented toggle for pause/stop expiry action.');
+assert.match(client, /button\.classList\.toggle\('button-submit', selected\)/,
+    'The active expiry action segment must visibly highlight using Jellyfin button-submit styling.');
 assert.match(client, /sheet\.style\.animation = 'none';/,
-    'Submenu transitions must clear Jellyfin inline style.animation before replaying the animation.');
-assert.match(client, /sleepTimerPluginSheetAnimate/,
-    'Opening or switching submenu views must play a native-style sheet transition animation.');
-assert.match(css, /\.dialog\.actionSheet\.sleepTimerPluginSheetAnimate\s*\{[\s\S]*?!important;/,
-    'Submenu animation rule must use !important to override Jellyfin inline animation styles.');
+    'Submenu transitions must reset inline style.animation before replaying the entrance animation.');
+assert.match(client, /sheet\.style\.animation =\s*'140ms ease-out 0s 1 normal both running sleepTimerPluginSheetIn';/,
+    'Submenu transitions must use inline animation so Jellyfin dialogHelper.close() scaledown can replace it cleanly.');
+assert.match(client, /sheet\.addEventListener\('closing', onSheetClosing, \{ once: true \}\)/,
+    'Submenu must listen for Jellyfin closing events to stop interactions during close animation.');
+assert.doesNotMatch(css, /animation\s*:[^;]*!important/,
+    'Stylesheet must NEVER use !important on animation, which overrides Jellyfin scaledown and deadlocks backdrop clicks.');
 assert.match(css, /\.sleepTimerPluginSubmenu \.actionSheetItemAsideText\s*\{[\s\S]*?margin-inline-start:[^;]+!important;/,
     'Submenu aside text must override Jellyfin 5em margin so the submenu stays compact.');
 assert.match(css, /@keyframes sleepTimerPluginSheetIn/,

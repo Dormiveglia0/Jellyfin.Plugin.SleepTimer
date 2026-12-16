@@ -10,7 +10,7 @@
 
     window.__jellyfinSleepTimerLoaded = true;
 
-    const clientBuildVersion = '1.3.8.0';
+    const clientBuildVersion = '1.3.9.0';
 
     const copy = {
         zh: {
@@ -494,7 +494,7 @@
         button.addEventListener('click', function (event) {
             event.preventDefault();
             event.stopPropagation();
-            if (!state.busy && typeof onClick === 'function') {
+            if (!state.busy && !state.submenu?.closing && typeof onClick === 'function') {
                 onClick(event);
             }
         });
@@ -640,13 +640,14 @@
 
         const current = state.submenu;
         state.submenu = null;
+        if (current.sheet && current.onSheetClosing) {
+            current.sheet.removeEventListener('closing', current.onSheetClosing);
+        }
         if (current.sheet && current.onSheetClose) {
             current.sheet.removeEventListener('close', current.onSheetClose);
         }
         if (current.sheet && current.sheet.isConnected) {
-            current.sheet.classList.remove(
-                'sleepTimerPluginSubmenuActive',
-                'sleepTimerPluginSheetAnimate');
+            current.sheet.classList.remove('sleepTimerPluginSubmenuActive');
         }
         if (current.container && current.container.isConnected) {
             current.container.remove();
@@ -662,16 +663,20 @@
     function closeActiveActionSheet() {
         const sheet = state.submenu?.sheet ||
             Array.from(document.querySelectorAll('.actionSheet')).find(actionSheetIsVisible);
-        cleanupSubmenuState();
         if (!actionSheetIsVisible(sheet)) {
+            cleanupSubmenuState();
             return;
         }
 
+        if (state.submenu) {
+            state.submenu.closing = true;
+        }
         state.expectedActionSheetCloseUntil = Date.now() + 4000;
         try {
             window.history.back();
         } catch (error) {
             console.warn('[Sleep Timer] Could not close player settings:', error);
+            cleanupSubmenuState();
         }
     }
 
@@ -956,23 +961,39 @@
         let selectedMinutes = initialTotal % 60;
 
         function triggerSubmenuAnimation() {
-            sheet.classList.remove('sleepTimerPluginSheetAnimate');
+            const prefersReducedMotion =
+                typeof window.matchMedia === 'function' &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (prefersReducedMotion) {
+                sheet.style.removeProperty('animation');
+                return;
+            }
+
+            // Use inline animation without !important so Jellyfin's dialogHelper.close()
+            // can cleanly replace it with `scaledown` and receive `animationend`.
             sheet.style.animation = 'none';
             void sheet.offsetWidth;
-            sheet.style.removeProperty('animation');
-            sheet.classList.add('sleepTimerPluginSheetAnimate');
+            sheet.style.animation =
+                '140ms ease-out 0s 1 normal both running sleepTimerPluginSheetIn';
         }
 
         function switchSubmenuView(mode) {
-            sheet.classList.remove('sleepTimerPluginSheetAnimate');
+            if (state.submenu?.closing) {
+                return;
+            }
+
             sheet.style.animation = 'none';
             menuView.hidden = mode !== 'menu';
             if (pickerView) {
                 pickerView.hidden = mode !== 'picker';
             }
-            if (mode === 'picker' && hourControl && minuteControl) {
-                hourControl.jumpTo(selectedHours);
-                minuteControl.jumpTo(selectedMinutes);
+            if (mode === 'picker') {
+                if (hourControl) {
+                    hourControl.jumpTo(selectedHours);
+                }
+                if (minuteControl) {
+                    minuteControl.jumpTo(selectedMinutes);
+                }
             }
             compactSettingsSheetRows(sheet);
             adjustSettingsSheetPosition(sheet, anchorLayout, true);
@@ -1053,6 +1074,9 @@
             confirmButton.addEventListener('click', function (event) {
                 event.preventDefault();
                 event.stopPropagation();
+                if (state.submenu?.closing) {
+                    return;
+                }
                 const totalMinutes = selectedHours * 60 + selectedMinutes;
                 startTimer(totalMinutes);
             });
@@ -1066,17 +1090,35 @@
         actionDivider.className = 'sleepTimerPluginSubmenuDivider';
         menuView.appendChild(actionDivider);
 
-        const actionRow = createNativeRowButton(
-            text('actionLabel'),
-            actionLabel(state.selectedAction),
-            inheritedClasses,
-            function () {
-                state.selectedAction = state.selectedAction === 'stop' ? 'pause' : 'stop';
-                renderSubmenuStatus();
+        const actionBar = document.createElement('div');
+        actionBar.className = 'sleepTimerPluginActionBar';
+        const actionSegment = document.createElement('div');
+        actionSegment.className = 'sleepTimerPluginActionSegment';
+        actionSegment.setAttribute('role', 'group');
+        actionSegment.setAttribute('aria-label', text('actionLabel'));
+
+        const actionButtons = ['pause', 'stop'].map(function (actionKey) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'sleepTimerPluginActionOption emby-button';
+            option.dataset.action = actionKey;
+            option.textContent = actionLabel(actionKey);
+            option.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (state.busy || state.submenu?.closing) {
+                    return;
+                }
+                if (state.selectedAction !== actionKey) {
+                    state.selectedAction = actionKey;
+                    renderSubmenuStatus();
+                }
             });
-        actionRow.classList.add('sleepTimerPluginActionRow');
-        actionRow.querySelector('.actionSheetItemText').classList.add('secondaryText');
-        menuView.appendChild(actionRow);
+            actionSegment.appendChild(option);
+            return option;
+        });
+        actionBar.appendChild(actionSegment);
+        menuView.appendChild(actionBar);
 
         container.appendChild(menuView);
         if (pickerView) {
@@ -1084,9 +1126,15 @@
         }
         scroller.appendChild(container);
 
+        const onSheetClosing = function () {
+            if (state.submenu && state.submenu.sheet === sheet) {
+                state.submenu.closing = true;
+            }
+        };
         const onSheetClose = function () {
             cleanupSubmenuState();
         };
+        sheet.addEventListener('closing', onSheetClosing, { once: true });
         sheet.addEventListener('close', onSheetClose, { once: true });
 
         state.submenu = {
@@ -1095,7 +1143,9 @@
             hiddenItems: hiddenItems,
             cancelWrap: cancelWrap,
             cancelRow: cancelRow,
-            actionRow: actionRow,
+            actionButtons: actionButtons,
+            closing: false,
+            onSheetClosing: onSheetClosing,
             onSheetClose: onSheetClose
         };
 
@@ -1137,11 +1187,13 @@
             }
         }
 
-        const actionAside = state.submenu.actionRow.querySelector('.sleepTimerPluginMenuAside');
-        const nextActionText = actionLabel(state.selectedAction);
-        if (actionAside.textContent !== nextActionText) {
-            actionAside.textContent = nextActionText;
-        }
+        (state.submenu.actionButtons || []).forEach(function (button) {
+            const selected = button.dataset.action === state.selectedAction;
+            button.classList.toggle('is-selected', selected);
+            button.classList.toggle('raised', selected);
+            button.classList.toggle('button-submit', selected);
+            button.setAttribute('aria-pressed', String(selected));
+        });
     }
 
     function updateSubmenuBusyState() {

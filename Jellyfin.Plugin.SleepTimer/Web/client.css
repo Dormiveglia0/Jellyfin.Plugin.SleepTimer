@@ -189,6 +189,53 @@
     font-weight: 600;
 }
 
+.sleepTimerPluginActionBar {
+    padding: 0.35rem 0.65rem 0.45rem;
+    box-sizing: border-box;
+}
+
+.sleepTimerPluginActionSegment {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    box-sizing: border-box;
+}
+
+.sleepTimerPluginActionOption {
+    min-height: 2.15rem;
+    margin: 0 !important;
+    padding: 0.3rem 0.55rem !important;
+    border: 0 !important;
+    border-radius: 0.38rem !important;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none !important;
+    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.sleepTimerPluginActionOption:not(.is-selected) {
+    background: transparent !important;
+    color: inherit;
+    opacity: 0.62;
+}
+
+.sleepTimerPluginActionOption:not(.is-selected):hover {
+    opacity: 0.92;
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+}
+
+.sleepTimerPluginActionOption.is-selected {
+    opacity: 1;
+    font-weight: 600;
+}
+
 .sleepTimerPluginToast {
     position: fixed;
     left: 50%;
@@ -210,20 +257,13 @@
     transform: translate(-50%, 0);
 }
 
-.dialog.actionSheet.sleepTimerPluginSheetAnimate {
-    animation: sleepTimerPluginSheetIn 140ms ease-out both !important;
-}
-
 .sleepTimerPluginSubmenu .actionSheetItemAsideText {
     margin-inline-start: 1.25rem !important;
     margin-inline-end: 0 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dialog.actionSheet.sleepTimerPluginSheetAnimate {
-        animation: none !important;
-    }
-
+    .sleepTimerPluginActionOption,
     .sleepTimerPluginWheelItem,
     .sleepTimerPluginPickerBtn,
     .sleepTimerPluginToast {
@@ -232,9 +272,14 @@
 }
 
 @media (forced-colors: active) {
-    .sleepTimerPluginWheelBand {
-        border: 1px solid Highlight;
+    .sleepTimerPluginWheelBand,
+    .sleepTimerPluginActionOption.is-selected {
+        border: 1px solid Highlight !important;
         background: transparent;
+    }
+
+    .sleepTimerPluginActionSegment {
+        border: 1px solid CanvasText;
     }
 
     .sleepTimerPluginSubmenuDivider {
@@ -247,8 +292,13 @@
         background: rgb(127 127 127 / 24%);
     }
 
+    .sleepTimerPluginActionSegment {
+        background: rgb(127 127 127 / 14%);
+    }
+
     .sleepTimerPluginWheelBand,
-    .sleepTimerPluginPickerBtn:hover {
+    .sleepTimerPluginPickerBtn:hover,
+    .sleepTimerPluginActionOption:not(.is-selected):hover {
         background: rgb(127 127 127 / 16%) !important;
     }
 }
